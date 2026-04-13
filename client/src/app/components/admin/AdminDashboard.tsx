@@ -106,7 +106,7 @@ export function AdminDashboard() {
       isPositive: true
     },
     {
-      title: 'Total Bookings',
+      title: t('total_bookings') || 'Total Appointments',
       value: stats?.stats?.totalBookings?.value || 0,
       icon: Calendar,
       color: 'text-blue-600 bg-blue-500/10',
@@ -203,7 +203,7 @@ export function AdminDashboard() {
       {/* Charts & Analytics */}
       <div className="grid lg:grid-cols-3 gap-8">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+  initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
           className="lg:col-span-2"
@@ -328,27 +328,44 @@ export function AdminDashboard() {
             className="space-y-4"
           >
             {[
-              { type: 'booking', text: 'New plumbing booking in Mumbai', time: '2 mins ago', icon: <Calendar className="size-4" />, color: 'blue' },
+              { type: 'booking', text: 'New plumbing appointment in Mumbai', time: '2 mins ago', icon: <Calendar className="size-4" />, color: 'blue' },
               { type: 'provider', text: 'Sarah Green verified as Professional', time: '12 mins ago', icon: <ShieldCheck className="size-4" />, color: 'emerald' },
               { type: 'system', text: 'Automatic data backup completed', time: '1 hour ago', icon: <Globe className="size-4" />, color: 'indigo' },
-            ].map((activity, index) => (
-              <motion.div key={index} variants={itemVariants}>
-                <Card className="group hover:border-primary/20 transition-all rounded-2xl overflow-hidden shadow-sm border bg-card/50 backdrop-blur-sm">
-                  <CardContent className="p-5 flex items-center gap-4">
-                    <div className={`size-10 rounded-xl bg-${activity.color}-500/10 text-${activity.color}-600 flex items-center justify-center shrink-0`}>
-                      {activity.icon}
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm font-bold leading-tight">{activity.text}</p>
-                      <p className="text-[10px] text-muted-foreground font-bold mt-1 uppercase">{activity.time}</p>
-                    </div>
-                    <Button variant="ghost" size="icon" className="size-8 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ArrowUpRight className="size-4" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
+            ].map((activity, index) => (activity.type === 'booking' ? (
+                <motion.div key={index} variants={itemVariants}>
+                  <Card className="group hover:border-primary/20 transition-all rounded-2xl overflow-hidden shadow-sm border bg-card/50 backdrop-blur-sm">
+                    <CardContent className="p-5 flex items-center gap-4">
+                      <div className={`size-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0`}>
+                        {activity.icon}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-bold leading-tight">{activity.text}</p>
+                        <p className="text-[10px] text-muted-foreground font-bold mt-1 uppercase">{activity.time}</p>
+                      </div>
+                      <Button variant="ghost" size="icon" className="size-8 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ArrowUpRight className="size-4" />
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ) : (
+                <motion.div key={index} variants={itemVariants}>
+                  <Card className="group hover:border-primary/20 transition-all rounded-2xl overflow-hidden shadow-sm border bg-card/50 backdrop-blur-sm">
+                    <CardContent className="p-5 flex items-center gap-4">
+                      <div className={`size-10 rounded-xl bg-${activity.color}-500/10 text-${activity.color}-600 flex items-center justify-center shrink-0`}>
+                        {activity.icon}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-bold leading-tight">{activity.text}</p>
+                        <p className="text-[10px] text-muted-foreground font-bold mt-1 uppercase">{activity.time}</p>
+                      </div>
+                      <Button variant="ghost" size="icon" className="size-8 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                        <ArrowUpRight className="size-4" />
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )))}
           </motion.div>
         </section>
 

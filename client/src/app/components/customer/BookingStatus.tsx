@@ -38,11 +38,11 @@ const itemVariants: any = {
 
 const statusMessages: Record<string, { msg: string; icon: string }> = {
   'Pending': { msg: 'Waiting for provider to accept', icon: '⏳' },
-  'Accepted': { msg: 'Provider has confirmed your booking', icon: '🤝' },
+  'Accepted': { msg: 'Your appointment is confirmed', icon: '🤝' },
   'In Progress': { msg: 'Our professional is on the way', icon: '🚗' },
   'Completed': { msg: 'Service completed successfully', icon: '✅' },
-  'Rejected': { msg: 'Booking was declined', icon: '❌' },
-  'Cancelled': { msg: 'Booking has been cancelled', icon: '🚫' },
+  'Rejected': { msg: 'Appointment was declined', icon: '❌' },
+  'Cancelled': { msg: 'Appointment has been cancelled', icon: '🚫' },
 };
 
 const getStatusVariant = (status: string): any => {
@@ -142,7 +142,7 @@ const BookingCard = memo(({ booking, onViewPin, onOpenChat, onRate, onReschedule
             </div>
             <motion.div animate={booking.status === 'In Progress' ? { scale: [1, 1.05, 1] } : {}} transition={{ repeat: Infinity, duration: 2 }}>
               <Badge variant={getStatusVariant(booking.status)} className="rounded-lg px-3 py-1 font-bold">
-                {booking.status}
+                {booking.status === 'Accepted' ? 'Confirmed' : booking.status}
               </Badge>
             </motion.div>
           </div>
@@ -172,14 +172,21 @@ const BookingCard = memo(({ booking, onViewPin, onOpenChat, onRate, onReschedule
                <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Scheduled For</p>
                <div className="flex items-center gap-1.5 text-sm font-bold">
                   <Calendar className="size-3.5 text-primary" />
-                  {new Date(booking.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}
+                  {new Date(booking.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                </div>
             </div>
             <div className="space-y-1">
-               <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Time Slot</p>
+               <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Appointment Time</p>
                <div className="flex items-center gap-1.5 text-sm font-bold">
                   <Clock className="size-3.5 text-primary" />
-                  {booking.time_slot || '—'}
+                  {booking.appointmentStartTime ? (
+                    <span className="flex items-center gap-1">
+                      {booking.appointmentStartTime}
+                      {booking.appointmentEndTime && <span className="text-muted-foreground font-medium text-[10px]">→ {booking.appointmentEndTime}</span>}
+                    </span>
+                  ) : (
+                    booking.time_slot || '—'
+                  )}
                </div>
             </div>
             <div className="space-y-1">
@@ -187,7 +194,7 @@ const BookingCard = memo(({ booking, onViewPin, onOpenChat, onRate, onReschedule
                <p className="text-lg font-heading font-black text-primary">₹{booking.price || booking.service?.price}</p>
             </div>
             <div className="space-y-1">
-               <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Booking ID</p>
+               <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Appt. ID</p>
                <p className="text-xs font-mono font-bold">#{booking._id?.slice(-6).toUpperCase()}</p>
             </div>
           </div>
@@ -351,13 +358,19 @@ export function BookingStatus() {
   const handleCancelRequest = async (booking: any) => {
     try {
       const { data } = await API.post(`/bookings/${booking._id}/request-cancel`);
-      if (data.status === 'Cancelled') {
-        toast.success(data.message);
+      // If the backend returns 'Cancelled', it means the cancellation is immediate
+      if (data.status === 'Cancelled' || (data.booking && data.booking.status === 'Cancelled')) {
+        toast.success(data.message || 'Appointment cancelled successfully');
         fetchBookings();
       } else if (data.cancellationCode) {
+        // If the backend requires a secondary confirmation code
         setCancellationCode(data.cancellationCode);
         setSelectedBooking(booking);
         setShowCancelDialog(true);
+        fetchBookings();
+      } else {
+        // General fallback for status changes
+        toast.success('Cancellation request processed');
         fetchBookings();
       }
     } catch (error: any) {
@@ -407,14 +420,16 @@ export function BookingStatus() {
     }
   };
 
-  const filteredBookingsMap = useMemo(() => ({
-    all: bookings,
-    pending: bookings.filter(b => b.status === 'Pending'),
-    accepted: bookings.filter(b => b.status === 'Accepted'),
-    'in-progress': bookings.filter(b => b.status === 'In Progress'),
-    completed: bookings.filter(b => b.status === 'Completed'),
-    rejected: bookings.filter(b => b.status === 'Rejected' || b.status === 'Cancelled'),
-  }), [bookings]);
+  const filteredBookingsMap = useMemo(() => {
+    const sorted = [...bookings].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return {
+      upcoming: sorted.filter(b => b.status === 'Pending' || b.status === 'Accepted'),
+      active: sorted.filter(b => b.status === 'In Progress'),
+      completed: sorted.filter(b => b.status === 'Completed'),
+      cancelled: sorted.filter(b => b.status === 'Rejected' || b.status === 'Cancelled'),
+      all: bookings,
+    };
+  }, [bookings]);
 
   const getFilteredBookings = (status: string) => (filteredBookingsMap as any)[status] || [];
 
@@ -423,8 +438,8 @@ export function BookingStatus() {
   return (
     <div className="space-y-10 pb-16">
       <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="px-2">
-        <h1 className="text-4xl font-heading font-black tracking-tight">Booking History</h1>
-        <p className="text-muted-foreground font-medium mt-1">Timeline of your home service requests</p>
+        <h1 className="text-4xl font-heading font-black tracking-tight">My Appointments</h1>
+        <p className="text-muted-foreground font-medium mt-1">Timeline of your scheduled service appointments</p>
       </motion.div>
 
       {loading ? (
@@ -446,28 +461,40 @@ export function BookingStatus() {
           ))}
         </div>
       ) : (
-        <Tabs defaultValue="all" className="space-y-10">
-          <TabsList className="bg-secondary/50 p-1.5 rounded-[1.25rem] h-14 w-full max-w-3xl border overflow-x-auto">
-            {['all', 'pending', 'accepted', 'in-progress', 'completed', 'rejected'].map(tab => (
-              <TabsTrigger key={tab} value={tab} className="rounded-xl font-bold text-xs uppercase tracking-widest flex-1 h-full min-w-[100px]">
-                {tab === 'in-progress' ? 'Active' : tab === 'rejected' ? 'Cancelled' : tab}
+        <Tabs defaultValue="upcoming" className="space-y-10">
+          <TabsList className="bg-secondary/50 p-1.5 rounded-[1.25rem] h-14 w-full max-w-2xl border overflow-x-auto">
+            {[
+              { id: 'upcoming', label: 'Upcoming' },
+              { id: 'active', label: 'Active' },
+              { id: 'completed', label: 'Completed' },
+              { id: 'cancelled', label: 'Cancelled' },
+              { id: 'all', label: 'All' }
+            ].map(tab => (
+              <TabsTrigger key={tab.id} value={tab.id} className="rounded-xl font-bold text-xs uppercase tracking-widest flex-1 h-full min-w-[100px]">
+                {tab.label}
               </TabsTrigger>
             ))}
           </TabsList>
 
-          {['all', 'pending', 'accepted', 'in-progress', 'completed', 'rejected'].map((status) => (
+          {['upcoming', 'active', 'completed', 'cancelled', 'all'].map((status) => (
             <TabsContent key={status} value={status} className="mt-0 ring-offset-transparent focus-visible:ring-0">
                 <AnimatePresence mode="wait">
                   {getFilteredBookings(status).length === 0 ? (
                     <EmptyState
                       key={status}
-                      emoji="🗓️"
-                      title="No bookings found"
-                      description={status === 'all' 
-                        ? "You haven't made any bookings yet. Browse our premium services to get started!"
-                        : `No ${status} bookings found.`
+                      emoji={status === 'upcoming' ? "📅" : status === 'active' ? "🚗" : status === 'completed' ? "✅" : "📜"}
+                      title={
+                        status === 'upcoming' ? "No upcoming appointments" :
+                        status === 'active' ? "No active appointments" :
+                        status === 'completed' ? "No completed services yet" :
+                        status === 'cancelled' ? "No cancelled appointments" :
+                        "No appointments found"
                       }
-                      actionLabel={status === 'all' ? "Explore Services" : undefined}
+                      description={status === 'all' 
+                        ? "You haven't made any appointments yet. Browse our premium services to get started!"
+                        : `You have no ${status} appointments at the moment.`
+                      }
+                      actionLabel={status === 'upcoming' || status === 'all' ? "Find a Service" : undefined}
                       onAction={() => navigate('/customer/services')}
                       className="py-32"
                     />

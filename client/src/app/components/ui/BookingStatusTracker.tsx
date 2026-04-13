@@ -27,7 +27,7 @@ export function BookingStatusTracker({ status }: BookingStatusTrackerProps) {
     return (
       <div className="flex items-center gap-2 p-3 bg-destructive/10 rounded-xl text-destructive">
         <XCircle className="size-4" />
-        <span className="text-xs font-black uppercase tracking-widest">Booking Cancelled/Rejected</span>
+        <span className="text-xs font-black uppercase tracking-widest">Appointment Cancelled/Rejected</span>
       </div>
     );
   }

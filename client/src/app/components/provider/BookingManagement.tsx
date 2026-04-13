@@ -44,7 +44,18 @@ export function BookingManagement() {
   const fetchBookings = async () => {
     try {
       const { data } = await API.get('/bookings/provider');
-      setBookings(data);
+      // Sort chronologically (upcoming first)
+      const sorted = [...data].sort((a: any, b: any) => {
+        const dateA = new Date(a.date).getTime();
+        const dateB = new Date(b.date).getTime();
+        if (dateA !== dateB) return dateA - dateB;
+        
+        // Secondary sort by time if dates are same
+        const timeA = a.appointmentStartTime || a.time_slot || '';
+        const timeB = b.appointmentStartTime || b.time_slot || '';
+        return timeA.localeCompare(timeB);
+      });
+      setBookings(sorted);
     } catch (error) {
       console.error('Error fetching bookings:', error);
     } finally {
@@ -59,7 +70,7 @@ export function BookingManagement() {
   const handleUpdateStatus = async (bookingId: string, status: string) => {
     try {
       await API.put(`/bookings/${bookingId}/status`, { status });
-      toast.success(`Booking ${status.toLowerCase()}!`);
+      toast.success(`Appointment ${status.toLowerCase()}!`);
       fetchBookings();
     } catch (error: any) {
       toast.error(error.response?.data?.message || 'Update failed');
@@ -94,7 +105,7 @@ export function BookingManagement() {
     setIsVerifying(true);
     try {
       await API.post(`/bookings/${selectedBooking._id}/confirm-cancel`, { code: cancelCode });
-      toast.success('Booking cancelled successfully');
+      toast.success('Appointment cancelled successfully');
       setBookings(bookings.map(b => b._id === selectedBooking._id ? { ...b, status: 'Cancelled', cancelRequested: false } : b));
       setShowCancelVerifyDialog(false);
       setCancelCode('');
@@ -140,8 +151,8 @@ export function BookingManagement() {
         animate={{ opacity: 1, x: 0 }}
         className="px-2"
       >
-        <h1 className="text-4xl font-heading font-black tracking-tight">Order Queue</h1>
-        <p className="text-muted-foreground font-medium mt-1">Accept and manage your customer service requests</p>
+        <h1 className="text-4xl font-heading font-black tracking-tight">Appointment Queue</h1>
+        <p className="text-muted-foreground font-medium mt-1">Accept and manage your customer service appointments</p>
       </motion.div>
 
       {loading ? (
@@ -162,7 +173,7 @@ export function BookingManagement() {
                 className="bg-secondary/20 rounded-[2.5rem] border border-dashed py-24 text-center"
              >
                <div className="size-20 rounded-full bg-secondary flex items-center justify-center mx-auto mb-6 text-3xl">📭</div>
-               <h3 className="text-2xl font-bold mb-2">No active orders</h3>
+               <h3 className="text-2xl font-bold mb-2">No active appointments</h3>
                <p className="text-muted-foreground max-w-sm mx-auto">New service requests from customers in your area will appear here. Stay tuned!</p>
              </motion.div>
           ) : bookings.map((booking) => (
@@ -202,6 +213,8 @@ export function BookingManagement() {
                                <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Schedule</p>
                                <div className="flex items-center gap-2 text-sm font-bold">
                                   <Calendar className="size-3.5 text-primary" /> {new Date(booking.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                                  <span className="text-primary/40">·</span>
+                                  <Clock className="size-3.5 text-primary" /> {booking.appointmentStartTime || booking.time_slot}
                                </div>
                             </div>
                              <div className="space-y-1">
@@ -422,7 +435,7 @@ export function BookingManagement() {
                 <AlertCircle className="size-10" />
              </div>
              <DialogTitle className="text-3xl font-heading font-black tracking-tight">Verify Cancellation</DialogTitle>
-             <p className="text-muted-foreground font-medium text-lg mt-2 px-4">The customer has requested to cancel this booking. Please enter the verification code they provide.</p>
+             <p className="text-muted-foreground font-medium text-lg mt-2 px-4">The customer has requested to cancel this appointment. Please enter the verification code they provide.</p>
            </DialogHeader>
            
            <div className="mt-8 space-y-6">

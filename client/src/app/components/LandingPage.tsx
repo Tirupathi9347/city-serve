@@ -1,20 +1,22 @@
-import { useNavigate } from 'react-router';
-import { motion } from 'motion/react';
-import { Button } from './ui/button';
-import { Card, CardContent } from './ui/card';
-import { 
-  ArrowRight, Users, Package, Shield, Star, 
-  MapPin, CheckCircle2, Sparkles, Zap, Smartphone,
-  ShieldCheck, Heart, Menu, X
-} from 'lucide-react';
-import { ThemeToggle } from './ui/ThemeToggle';
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router";
+import { motion, AnimatePresence, useScroll, useTransform } from "motion/react";
+import { Card, CardContent } from "./ui/card";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Skeleton } from "./ui/skeleton";
+import {
+  MapPin, Clock, Star, ChevronRight, Zap, Heart, ShieldCheck, Briefcase, GraduationCap, Stethoscope, Scale, Home, Download, CalendarCheck, UserCheck, CheckCircle2, Layout, MousePointer2, ArrowRight, ArrowLeft
+} from "lucide-react";
+import API from "../lib/api";
+import { ThemeToggle } from "./ui/ThemeToggle";
 
 const containerVariants: any = {
   hidden: { opacity: 0 },
   visible: {
     opacity: 1,
-    transition: { staggerChildren: 0.1, delayChildren: 0.3 }
+    transition: { staggerChildren: 0.1 }
   }
 };
 
@@ -22,427 +24,523 @@ const itemVariants: any = {
   hidden: { opacity: 0, y: 30 },
   visible: { 
     opacity: 1, 
-    y: 0, 
-    transition: { 
-      duration: 0.6, 
-      ease: [0.22, 1, 0.36, 1]
-    } 
+    y: 0,
+    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
   }
 };
 
+const CATEGORIES = [
+  { 
+    id: "healthcare", 
+    name: "Healthcare Services", 
+    tags: "Doctors • Specialists • Dentists • Mental Health",
+    image: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop"
+  },
+  { 
+    id: "legal", 
+    name: "Legal Services", 
+    tags: "Family Law • Property • Criminal • Tax Lawyers",
+    image: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=1000&auto=format&fit=crop"
+  },
+  { 
+    id: "education", 
+    name: "Education & Tutoring", 
+    tags: "School Tutors • Skill Training • Coaching • Mentors",
+    image: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=1000&auto=format&fit=crop"
+  },
+  { 
+    id: "professional", 
+    name: "Professional Services", 
+    tags: "Accountants • Real Estate • Architects • Consultants",
+    image: "https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=1000&auto=format&fit=crop"
+  },
+  { 
+    id: "local", 
+    name: "Local & Home Services", 
+    tags: "Electricians • Plumbers • Cleaning • Auto Repair",
+    image: "/images/local-services-new.png"
+  },
+];
+
+const STEPS = [
+  { title: "Choose Service", desc: "Browse categories to find exactly what you need.", icon: <Layout className="size-6 text-indigo-400" /> },
+  { title: "Select Professional", desc: "View detailed profiles and verified ratings.", icon: <UserCheck className="size-6 text-indigo-400" /> },
+  { title: "Pick Date & Time", desc: "Choose a slot that fits your schedule perfectly.", icon: <CalendarCheck className="size-6 text-indigo-400" /> },
+  { title: "Confirm Appointment", desc: "Instant confirmation and seamless coordination.", icon: <CheckCircle2 className="size-6 text-indigo-400" /> },
+];
+
 export function LandingPage() {
   const navigate = useNavigate();
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [locations, setLocations] = useState<any[]>([]);
+  const [selectedLocation, setSelectedLocation] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<string | null>(null);
 
+  const stepsRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  
+  const { scrollYProgress } = useScroll({
+    target: stepsRef as any,
+    offset: ["start center", "end center"]
+  });
+  
+  const pathLength = useTransform(scrollYProgress, [0, 1], [0, 1]);
+
+  const { scrollYProgress: globalScroll } = useScroll();
+  const scaleX = useTransform(globalScroll, [0, 1], [0, 1]);
+
+  // Scrollspy logic
   useEffect(() => {
+    const sections = ["services", "professionals", "cta"];
+    const sectionElements = sections.map(id => document.getElementById(id));
+    
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.intersectionRatio > 0.3) {
+          const id = entry.target.id;
+          if (id === "services") setActiveTab("Services");
+          else if (id === "professionals") setActiveTab("Bookings");
+          else if (id === "cta") setActiveTab("Support");
+        }
+      });
+    }, { threshold: [0.3] });
+
+    sectionElements.forEach(el => el && observer.observe(el));
+    
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50);
-      const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
-      const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      const scrolled = (winScroll / height) * 100;
-      setScrollProgress(scrolled);
+      if (window.scrollY < 200) {
+        setActiveTab(null);
+      }
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
-  const features = [
-    { 
-      icon: Users, 
-      title: 'Expert Professionals', 
-      description: 'Every pro is background-checked and highly rated for your peace of mind.',
-      color: 'text-blue-500 bg-blue-500/10'
-    },
-    { 
-      icon: ShieldCheck, 
-      title: 'CityServe Guarantee', 
-      description: 'Not satisfied? We will make it right. Your happiness is our top priority.',
-      color: 'text-emerald-500 bg-emerald-500/10'
-    },
-    { 
-      icon: Zap, 
-      title: 'Instant Booking', 
-      description: 'Book a pro in under 60 seconds with our seamless, automated interface.',
-      color: 'text-amber-500 bg-amber-500/10'
-    },
-  ];
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const locRes = await API.get("/locations");
+        setLocations(locRes.data);
+        if (locRes.data.length > 0) {
+          setSelectedLocation(locRes.data[0].city_name);
+        }
+      } catch (error) {
+        console.error("Error fetching landing data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
 
-  const steps = [
-    { number: '01', title: 'Pick a Service', desc: 'Choose from 50+ house services.' },
-    { number: '02', title: 'Schedule', desc: 'Pick a date and convenient time slot.' },
-    { number: '03', title: 'Professional Call', desc: 'Expert arrives and finishes the job.' },
-    { number: '04', title: 'Secure Payment', desc: 'Pay only after you are 100% happy.' },
-  ];
+  const handleTabClick = (tab: string) => {
+    setActiveTab(tab);
+    if (tab === "Services") {
+       document.getElementById("services")?.scrollIntoView({ behavior: "smooth" });
+    } else if (tab === "Bookings") {
+       document.getElementById("professionals")?.scrollIntoView({ behavior: "smooth" });
+    } else if (tab === "Support") {
+       document.getElementById("cta")?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
 
-  const popularServices = [
-    { 
-      title: 'Home Deep Cleaning', 
-      price: '₹599', 
-      img: 'https://images.unsplash.com/photo-1527515637462-cff94eecc1ac?auto=format&fit=crop&q=80&w=800',
-      tag: 'Bestseller'
-    },
-    { 
-      title: 'Professional Plumbing', 
-      price: '₹199', 
-      img: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&q=80&w=800',
-      tag: 'Fast Arrival'
-    },
-    { 
-      title: 'Certified Electrical', 
-      price: '₹249', 
-      img: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&q=80&w=800',
-      tag: 'Safety Verified'
-    },
-    { 
-      title: 'Pest Control Specialist', 
-      price: '₹799', 
-      img: 'https://images.unsplash.com/photo-1628267138997-2bd92e89aaf7?auto=format&fit=crop&q=80&w=1000',
-      tag: 'Eco-Friendly'
-    },
-  ];
+  const scrollCategories = (direction: 'left' | 'right') => {
+    if (scrollContainerRef.current) {
+      const scrollAmount = 400;
+      scrollContainerRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-500 selection:bg-primary/20 selection:text-primary">
-      {/* Scroll Progress Bar */}
+    <div className="min-h-screen bg-white dark:bg-[#020617] text-slate-900 dark:text-white transition-colors duration-500 overflow-x-hidden font-sans">
+      {/* Global Scroll Indicator */}
       <motion.div 
-        className="fixed top-0 left-0 right-0 h-1 bg-primary z-[100] origin-left"
-        style={{ scaleX: scrollProgress / 100 }}
+        className="fixed top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-600 to-blue-500 z-[100] origin-left"
+        style={{ scaleX }}
       />
-      
-      {/* Dynamic Background */}
-      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary/5 blur-[120px] rounded-full animate-pulse" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/5 blur-[120px] rounded-full" />
-      </div>
 
-      {/* Modern Header */}
-      <header className={`fixed top-0 w-full z-50 transition-all duration-300 ${isScrolled ? 'bg-background/80 backdrop-blur-2xl border-b py-3' : 'bg-transparent py-6'}`}>
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-2"
-          >
-            <div className="size-10 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/30">
-               <Zap className="size-6 fill-white" />
+      {/* Navigation */}
+      <nav className="fixed top-0 w-full z-50 bg-white/70 dark:bg-[#020617]/70 backdrop-blur-2xl border-b border-slate-200 dark:border-white/5">
+        <div className="max-w-7xl mx-auto px-6 h-28 flex flex-col justify-center">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 cursor-pointer" onClick={() => {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              setActiveTab(null);
+            }}>
+              <div className="size-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <Zap className="size-6 text-white fill-white" />
+              </div>
+              <span className="text-2xl font-black tracking-tighter italic">CITY<span className="text-indigo-600">SERVE</span></span>
             </div>
-            <span className="text-2xl font-heading font-black tracking-tighter">City<span className="text-primary">Serve</span></span>
-          </motion.div>
-          
-          <div className="hidden md:flex items-center gap-10 text-sm font-black uppercase tracking-widest text-muted-foreground mr-10">
-             <a href="#services" className="hover:text-primary transition-colors">Services</a>
-             <a href="#about" className="hover:text-primary transition-colors">About</a>
-             <a href="#safety" className="hover:text-primary transition-colors">Safety</a>
-             <a href="#pricing" className="hover:text-primary transition-colors">Pricing</a>
-          </div>
+            
+            <div className="hidden md:flex items-center bg-slate-100 dark:bg-white/5 p-1.5 rounded-[1.5rem] border border-slate-200 dark:border-white/10 shadow-inner">
+              {["Services", "Bookings", "Support"].map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => handleTabClick(tab)}
+                  className={`px-8 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] transition-all duration-500 relative ${
+                    activeTab === tab 
+                    ? "text-white" 
+                    : "text-slate-500 dark:text-white/30 hover:text-indigo-600 dark:hover:text-white"
+                  }`}
+                >
+                  <AnimatePresence>
+                    {activeTab === tab && (
+                      <motion.div 
+                        layoutId="nav-tab" 
+                        className="absolute inset-0 bg-indigo-600 rounded-2xl z-0 shadow-lg shadow-indigo-600/30" 
+                        transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                      />
+                    )}
+                  </AnimatePresence>
+                  <span className="relative z-10">{tab}</span>
+                </button>
+              ))}
+            </div>
 
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-4"
-          >
-            <ThemeToggle />
-            <Button variant="ghost" onClick={() => navigate('/login')} className="font-black text-sm uppercase tracking-widest hidden sm:flex">Login</Button>
-            <Button 
-              onClick={() => navigate('/signup')} 
-              className="bg-primary hover:bg-primary/90 text-primary-foreground font-black rounded-xl h-11 px-6 shadow-xl shadow-primary/20 transition-all hover:scale-105 active:scale-95"
-            >
-              Get Started
-            </Button>
-          </motion.div>
+            <div className="flex items-center gap-4">
+              <ThemeToggle />
+              <Button variant="ghost" className="font-black uppercase tracking-widest text-[10px] hidden sm:flex" onClick={() => navigate("/login")}>Login</Button>
+              <Button className="bg-indigo-600 hover:bg-indigo-700 font-black uppercase tracking-widest text-[10px] px-8 py-6 rounded-2xl shadow-lg shadow-indigo-500/20" onClick={() => navigate("/signup")}>Join Now</Button>
+            </div>
+          </div>
         </div>
-      </header>
+      </nav>
 
       {/* Hero Section */}
-      <section className="relative pt-48 pb-32 px-6 overflow-hidden">
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="flex flex-col lg:flex-row items-center gap-24">
-            <motion.div 
-              initial={{ opacity: 0, x: -50 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 text-center lg:text-left"
-            >
-              <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary/10 text-primary font-black text-xs uppercase tracking-[0.2em] mb-10 border border-primary/20 backdrop-blur-md">
-                 <Sparkles className="size-3 animate-pulse" /> Over 50,000 Verified Households
+      <section id="hero" className="relative pt-64 pb-32 px-6">
+        <div className="absolute top-0 right-0 -mr-40 -mt-20 size-[700px] bg-indigo-600/10 rounded-full blur-[140px] animate-pulse-soft" />
+        <div className="max-w-7xl mx-auto relative z-10 grid lg:grid-cols-2 gap-24 items-center">
+          <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }} className="max-w-2xl">
+            <Badge variant="glass" className="mb-8 bg-indigo-600/10 text-indigo-600 border-indigo-600/20 px-6 py-2 rounded-full font-black text-[10px] uppercase tracking-[0.4em]">
+              The Gold Standard of Expertise
+            </Badge>
+            <h1 className="text-6xl md:text-[5.5rem] font-black tracking-tighter leading-[0.85] mb-10">
+              Book Appointments <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-blue-500">with Trusted Pros.</span>
+            </h1>
+            <p className="text-xl md:text-2xl text-slate-500 dark:text-white/40 mb-14 font-bold leading-relaxed max-w-xl">
+              Schedule appointments instantly with verified professionals across <span className="text-indigo-500 underline decoration-indigo-500/30 underline-offset-8">Healthcare</span>, <span className="text-indigo-500 underline decoration-indigo-500/30 underline-offset-8">Legal</span>, and <span className="text-indigo-500 underline decoration-indigo-500/30 underline-offset-8">More</span>.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch gap-4 p-3 bg-slate-100 dark:bg-white/5 backdrop-blur-3xl border border-slate-200 dark:border-white/10 rounded-[2.5rem] shadow-3xl mb-16 max-w-xl">
+              <div className="flex-1 flex items-center px-8 h-20 gap-4 border-r border-slate-200 dark:border-white/10">
+                <MapPin className="size-6 text-indigo-600" />
+                <Select value={selectedLocation} onValueChange={setSelectedLocation}>
+                  <SelectTrigger className="border-none bg-transparent h-full text-slate-900 dark:text-white font-black text-lg p-0 focus:ring-0 shadow-none">
+                    <SelectValue placeholder="Select City" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl border-slate-200 dark:border-white/10 bg-white dark:bg-black/90 backdrop-blur-2xl">
+                    {locations.map(loc => <SelectItem key={loc._id} value={loc.city_name} className="rounded-xl mx-2 font-bold py-3">{loc.city_name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              <h1 className="text-7xl md:text-9xl font-heading font-black tracking-tighter leading-[0.85] mb-10">
-                The New <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-blue-500 to-indigo-600 italic">Elite Standard.</span>
-              </h1>
-              <p className="text-xl md:text-2xl text-muted-foreground font-medium mb-14 max-w-2xl leading-relaxed opacity-80">
-                Premium home services, redefined. From deep clinical cleaning to expert infrastructure repairs, we bring the city's highest-rated professionals to your doorstep.
-              </p>
-              
-              <div className="flex flex-col sm:flex-row gap-6 justify-center lg:justify-start">
-                <Button
-                  size="lg"
-                  variant="premium"
-                  className="h-20 px-12 rounded-[1.5rem] text-xl font-black shadow-2xl shadow-primary/30"
-                  onClick={() => navigate('/signup')}
-                >
-                  Book Your Elite Pro
-                  <ArrowRight className="ml-3 size-6" />
-                </Button>
-                <div className="flex items-center gap-6 px-4 bg-secondary/50 backdrop-blur-xl rounded-[1.5rem] py-4">
-                   <div className="flex -space-x-4">
-                      {[1,2,3,4].map(i => (
-                        <div key={i} className="size-11 rounded-full border-4 border-background bg-secondary flex items-center justify-center shadow-xl overflow-hidden">
-                           <img src={`https://i.pravatar.cc/100?u=${i+10}`} alt="user" className="w-full h-full object-cover" />
-                        </div>
-                      ))}
-                   </div>
-                   <div className="text-left">
-                      <p className="text-sm font-black tracking-tight flex items-center gap-1">4.9/5 <Star className="size-3 fill-amber-500 text-amber-500" /></p>
-                      <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">Client Satisfaction</p>
-                   </div>
-                </div>
-              </div>
-            </motion.div>
+              <Button className="h-20 px-12 rounded-[1.8rem] bg-indigo-600 hover:bg-indigo-700 font-black uppercase tracking-widest text-xs shadow-2xl shadow-indigo-500/30 transition-all hover:scale-[1.02] active:scale-95" onClick={() => navigate("/signup")}>
+                Find Pros <ChevronRight className="size-5 ml-2" />
+              </Button>
+            </div>
 
-            <motion.div 
-                initial={{ opacity: 0, scale: 0.9, rotate: 2 }}
-                animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-                className="flex-1 w-full max-w-lg lg:max-w-none relative group"
-            >
-               <div className="absolute inset-0 bg-primary/20 blur-[120px] rounded-full group-hover:bg-primary/30 transition-colors duration-1000" />
-               <motion.div
-                 animate={{ y: [0, -10, 0] }}
-                 transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-               >
-                  <Card className="border-none bg-card/40 backdrop-blur-3xl shadow-premium-dark rounded-[4rem] p-4 relative z-10 overflow-hidden ring-1 ring-white/10">
-                    <div className="bg-secondary/30 rounded-[3.5rem] overflow-hidden aspect-[4/5] relative">
-                        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-indigo-500/20 z-10 pointer-events-none" />
-                        <img 
-                          src="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&q=80&w=1200" 
-                          alt="Elite Services" 
-                          className="w-full h-full object-cover opacity-90 hover:opacity-100 transition-opacity duration-700 hover:scale-110 duration-1000"
-                        />
+            <div className="flex flex-wrap items-center gap-10">
+               <div className="flex -space-x-4">
+                  {[1,2,3,4,5].map(i => (
+                    <div key={i} className="size-14 rounded-full border-4 border-[#020617] bg-slate-800 overflow-hidden relative group/avatar shadow-2xl">
+                      <img src={`https://i.pravatar.cc/100?img=${i+20}`} alt="avatar" className="w-full h-full object-cover grayscale group-hover/avatar:grayscale-0 transition-all duration-700" />
+                      <div className="absolute inset-0 bg-indigo-600/20 opacity-0 group-hover/avatar:opacity-100 transition-opacity" />
                     </div>
-                    
-                    {/* Floating Pro Badge */}
-                    <motion.div 
-                      initial={{ opacity: 0, x: 50 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 1, duration: 0.8 }}
-                      className="absolute top-20 -right-12 bg-white dark:bg-zinc-950/90 rounded-[2rem] p-6 shadow-2xl border border-white/10 backdrop-blur-2xl z-30 hidden lg:flex items-center gap-5"
-                    >
-                        <div className="size-14 rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/30">
-                           <ShieldCheck className="size-8" />
-                        </div>
-                        <div>
-                           <p className="text-xs font-black uppercase tracking-widest text-emerald-500 mb-1">Elite Provider</p>
-                           <h4 className="text-xl font-black">Verified Expert</h4>
-                        </div>
-                    </motion.div>
-
-                    <div className="absolute bottom-10 left-10 flex items-center gap-3">
-                       <div className="size-3 bg-emerald-500 rounded-full animate-ping" />
-                       <span className="text-xs font-black uppercase text-white/60 tracking-widest">Active Pros in your area</span>
-                    </div>
-                  </Card>
-               </motion.div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Popular Services Showcase */}
-      <section id="services" className="py-40 px-6 bg-slate-50 dark:bg-zinc-900/20 mt-20 scroll-mt-24 relative overflow-hidden">
-        <div className="absolute top-0 left-1/4 w-px h-full bg-gradient-to-b from-transparent via-primary/10 to-transparent" />
-        
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-10 mb-24">
-            <motion.div 
-               initial={{ opacity: 0, y: 20 }}
-               whileInView={{ opacity: 1, y: 0 }}
-               viewport={{ once: true }}
-               className="max-w-2xl"
-            >
-              <h2 className="text-6xl font-heading font-black tracking-tighter">Elite Collections</h2>
-              <p className="text-2xl text-muted-foreground mt-4 font-medium italic opacity-70">Curated premium services for your sophisticated lifestyle.</p>
-            </motion.div>
-            <Button variant="outline" onClick={() => navigate('/signup')} className="font-black text-sm uppercase tracking-widest h-14 rounded-2xl px-8 border-2 hover:bg-primary hover:text-white transition-all group">
-              Explore All Services <ArrowRight className="size-4 ml-2 group-hover:translate-x-1 transition-transform" />
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
-            {popularServices.map((s, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.1, duration: 0.6 }}
-                viewport={{ once: true }}
-                className="group cursor-pointer"
-                onClick={() => navigate('/signup')}
-              >
-                <div className="relative rounded-[2.5rem] overflow-hidden aspect-[4/5] mb-6 shadow-premium transition-all duration-500 group-hover:shadow-glow group-hover:-translate-y-2">
-                  <img 
-                    src={s.img} 
-                    alt={s.title} 
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" 
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-100 transition-opacity" />
-                  <div className="absolute top-6 left-6 bg-white/10 backdrop-blur-md text-white text-[10px] font-black uppercase px-3 py-1.5 rounded-full border border-white/20 tracking-widest shadow-lg">
-                    {s.tag}
+                  ))}
+               </div>
+               <div>
+                  <div className="flex items-center gap-1.5 text-yellow-500">
+                    <Star className="size-5 fill-yellow-500" />
+                    <Star className="size-5 fill-yellow-500" />
+                    <Star className="size-5 fill-yellow-500" />
+                    <Star className="size-5 fill-yellow-500" />
+                    <Star className="size-5 fill-yellow-500" />
                   </div>
-                  <div className="absolute bottom-8 left-8 right-8">
-                    <p className="text-white/50 text-[10px] font-black uppercase tracking-[0.2em] mb-2">Elite Entry</p>
-                    <p className="text-3xl font-heading font-black text-white mb-1 group-hover:text-primary transition-colors">{s.price}</p>
-                    <h3 className="text-xl font-heading font-black tracking-tight text-white/90">{s.title}</h3>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
+                  <p className="text-xs font-black text-slate-500 dark:text-white/30 uppercase tracking-[0.2em] mt-2">Elite Satisfaction Rate</p>
+               </div>
+            </div>
+          </motion.div>
 
-      {/* Operational Flow / How it Works */}
-      <section id="safety" className="py-40 bg-zinc-950 text-white relative overflow-hidden scroll-mt-36">
-        <div className="absolute top-0 right-0 w-[50%] h-[50%] bg-blue-600/10 blur-[150px] rounded-full translate-x-1/3 -translate-y-1/3" />
-        <div className="absolute bottom-0 left-0 w-[50%] h-[50%] bg-primary/10 blur-[150px] rounded-full -translate-x-1/3 translate-y-1/3" />
-        
-        <div className="max-w-7xl mx-auto px-6 relative z-10">
-          <div className="text-center mb-24">
-             <motion.p 
-               initial={{ opacity: 0 }}
-               whileInView={{ opacity: 1 }}
-               className="text-primary font-black text-xs uppercase tracking-[0.3em] mb-6"
-             >
-               The Connected Ecosystem
-             </motion.p>
-             <h2 className="text-6xl md:text-8xl font-heading font-black tracking-tighter max-w-4xl mx-auto leading-[0.9]">
-               Elegance in <span className="italic text-primary">Execution.</span>
-             </h2>
-          </div>
-
-          <div id="steps" className="grid md:grid-cols-4 gap-12 relative">
-            {/* Elegant connection path */}
-            <svg className="hidden md:block absolute top-[3.5rem] left-0 w-full h-20 -z-0 opacity-20" preserveAspectRatio="none">
-               <motion.path 
-                 d="M 0 40 Q 250 100 500 40 T 1000 40" 
-                 fill="none" 
-                 stroke="currentColor" 
-                 strokeWidth="2" 
-                 strokeDasharray="8 8"
-                 initial={{ pathLength: 0 }}
-                 whileInView={{ pathLength: 1 }}
-                 transition={{ duration: 2, ease: "easeInOut" }}
+          {/* Hero Section Main Image Fix */}
+          <motion.div initial={{ opacity: 0, scale: 0.9, x: 30 }} animate={{ opacity: 1, scale: 1, x: 0 }} transition={{ duration: 1.2, ease: "easeOut" }} className="relative hidden lg:block">
+            <div className="absolute inset-0 bg-indigo-600/30 blur-[120px] rounded-full" />
+            <div className="relative aspect-[3/4] rounded-[4rem] overflow-hidden border border-white/10 shadow-3xl group/hero">
+               <img 
+                 src="/images/hero-doctor-new.jpg" 
+                 alt="Professional Consultation" 
+                 className="w-full h-full object-cover grayscale-[0.3] group-hover/hero:grayscale-0 transition-all duration-1000 scale-100 group-hover/hero:scale-105" 
                />
-            </svg>
-            
-            {steps.map((step, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.15, duration: 0.6 }}
-                className="relative z-10 group"
-              >
-                <div className="size-24 rounded-[2rem] bg-zinc-900 group-hover:bg-primary text-white flex items-center justify-center text-5xl font-black mb-10 shadow-2xl transition-all duration-500 border border-white/5 group-hover:border-white/20 group-hover:scale-110 group-hover:-rotate-3 ring-4 ring-transparent group-hover:ring-primary/20">
-                  {step.number}
-                </div>
-                <h3 className="text-2xl font-heading font-black mb-4 tracking-tight group-hover:text-primary transition-colors">{step.title}</h3>
-                <p className="text-zinc-500 font-medium leading-relaxed group-hover:text-zinc-300 transition-colors text-lg italic">{step.desc}</p>
+               <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-transparent to-transparent opacity-80" />
+               <div className="absolute bottom-12 left-12 right-12">
+                  <div className="flex items-center gap-5 mb-6">
+                     <div className="size-20 rounded-3xl bg-white/10 backdrop-blur-2xl border border-white/20 p-1 shadow-2xl transform -rotate-3 hover:rotate-0 transition-transform duration-500 overflow-hidden">
+                        <img 
+                          src="/images/hero-doctor-new.jpg" 
+                          className="w-full h-full object-cover"
+                        />
+                     </div>
+                     <Badge className="bg-indigo-600 hover:bg-indigo-600 text-white font-black px-6 py-3 rounded-2xl text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-600/40">
+                       Live Expert Advice
+                     </Badge>
+                  </div>
+                  <h3 className="text-white font-black text-3xl tracking-tighter italic leading-tight">Trusted by 50,000+ <br /> Users Globally Professionals.</h3>
+               </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Explore Services Section */}
+      <section id="services" className="py-40 bg-slate-50/50 dark:bg-white/[0.01] border-y border-slate-200 dark:border-white/5 overflow-hidden">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-20 px-2">
+            <motion.div variants={itemVariants} initial="hidden" whileInView="visible" viewport={{ once: true }}>
+               <h2 className="text-5xl md:text-6xl font-black tracking-tighter mb-6">Explore Services</h2>
+               <p className="text-xl text-slate-500 dark:text-white/40 font-bold max-w-lg">Curated expertise across five specialized domains. Designed for modern living.</p>
+            </motion.div>
+            <div className="flex items-center gap-4">
+               <div className="flex gap-2">
+                  <Button variant="outline" size="icon" className="size-14 rounded-2xl border-white/10 bg-white dark:bg-white/5 shadow-xl hover:bg-indigo-600 hover:text-white transition-all" onClick={() => scrollCategories('left')}>
+                    <ArrowLeft className="size-5" />
+                  </Button>
+                  <Button variant="outline" size="icon" className="size-14 rounded-2xl border-white/10 bg-white dark:bg-white/5 shadow-xl hover:bg-indigo-600 hover:text-white transition-all" onClick={() => scrollCategories('right')}>
+                    <ArrowRight className="size-5" />
+                  </Button>
+               </div>
+            </div>
+          </div>
+
+          <motion.div 
+            ref={scrollContainerRef}
+            variants={containerVariants} 
+            initial="hidden" 
+            whileInView="visible" 
+            viewport={{ once: true }}
+            className="flex gap-10 overflow-x-auto pb-12 pt-4 px-2 cursor-grab active:cursor-grabbing scrollbar-hide no-scrollbar"
+            style={{ scrollSnapType: "x mandatory", scrollbarWidth: "none" }}
+          >
+            {CATEGORIES.map((cat) => (
+              <motion.div key={cat.id} variants={itemVariants} className="min-w-[340px] md:min-w-[450px] scroll-snap-align-start">
+                <Card 
+                  className="group relative h-[600px] border-none shadow-premium dark:shadow-premium-dark rounded-[3.5rem] overflow-hidden cursor-pointer transition-all duration-1000" 
+                  onClick={() => navigate("/login")}
+                >
+                  <div className="absolute inset-0">
+                     <img 
+                       src={cat.image} 
+                       alt={cat.name} 
+                       className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110" 
+                     />
+                     <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-[#020617]/40 to-transparent" />
+                  </div>
+                  <CardContent className="h-full relative flex flex-col justify-end p-12">
+                     <div className="absolute top-10 right-10 size-16 rounded-full border border-white/20 bg-white/10 backdrop-blur-xl flex items-center justify-center translate-y-8 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-700">
+                        <ArrowRight className="size-6 text-white" />
+                     </div>
+                     <h3 className="text-4xl font-black text-white mb-4 group-hover:text-indigo-400 transition-colors uppercase tracking-widest italic">{cat.name}</h3>
+                     <p className="text-indigo-400 font-black text-xs uppercase tracking-[0.3em] mb-6 leading-relaxed opacity-70 group-hover:opacity-100 transition-opacity">{cat.tags}</p>
+                     
+                     <div className="flex items-center gap-3 text-white/40 text-[10px] font-black uppercase tracking-[0.4em] transform transition-all duration-700 group-hover:translate-x-4">
+                        Instant Booking <div className="h-px w-12 bg-indigo-600" />
+                     </div>
+                  </CardContent>
+                </Card>
               </motion.div>
             ))}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* How it Works with Curved Line */}
+      <section id="professionals" className="py-48 px-6 overflow-hidden bg-white dark:bg-[#020617]" ref={stepsRef}>
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-40 max-w-2xl mx-auto">
+             <div className="flex justify-center mb-6">
+                <Badge variant="outline" className="text-indigo-600 border-indigo-600/20 px-6 py-2 rounded-full uppercase tracking-widest text-[9px] font-black italic shadow-glow">Process Intelligence</Badge>
+             </div>
+             <h2 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 bg-clip-text text-transparent bg-gradient-to-b from-slate-900 via-slate-700 to-slate-400 dark:from-white dark:via-white dark:to-white/40">Elegance in Appointment Flow.</h2>
+             <p className="text-xl text-slate-500 dark:text-white/40 font-bold leading-relaxed italic">Experience the most streamlined and intuitive professional booking journey ever designed.</p>
+          </div>
+
+          <div className="relative">
+            {/* Curved Travel Line SVG */}
+            <div className="absolute top-0 left-0 w-full h-full hidden lg:block pointer-events-none z-0">
+               <svg width="100%" height="200" viewBox="0 0 1200 200" fill="none" xmlns="http://www.w3.org/2000/svg" className="transform translate-y-8">
+                  <path 
+                    d="M100 100 C300 10, 500 190, 700 100 C900 10, 1100 100, 1100 100" 
+                    stroke="currentColor" 
+                    strokeWidth="3" 
+                    className="text-slate-100 dark:text-white/[0.03]" 
+                  />
+                  <motion.path 
+                    d="M100 100 C300 10, 500 190, 700 100 C900 10, 1100 100, 1100 100" 
+                    stroke="url(#gradient-flow)" 
+                    strokeWidth="4" 
+                    strokeLinecap="round"
+                    strokeDasharray="0 1"
+                    style={{ pathLength }}
+                    className="shadow-glow"
+                  />
+                  <defs>
+                    <linearGradient id="gradient-flow" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+                      <stop stopColor="#4f46e5" />
+                      <stop offset="1" stopColor="#3b82f6" />
+                    </linearGradient>
+                  </defs>
+               </svg>
+            </div>
+
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-16 relative z-10 font-sans">
+              {STEPS.map((step, idx) => (
+                <motion.div 
+                  key={idx} 
+                  initial={{ opacity: 0, scale: 0.9 }} 
+                  whileInView={{ opacity: 1, scale: 1 }} 
+                  transition={{ delay: idx * 0.15, duration: 0.8 }}
+                  viewport={{ once: true }}
+                  className="relative group lg:px-6"
+                >
+                  <div className="absolute -top-16 -left-8 text-[10rem] font-black text-slate-100 dark:text-white/[0.02] select-none group-hover:text-indigo-500/5 transition-colors duration-1000 italic leading-none">
+                    0{idx + 1}
+                  </div>
+                  <div className="relative pt-4">
+                    <div className="size-20 rounded-[2rem] bg-indigo-600/5 dark:bg-white/[0.03] flex items-center justify-center mb-10 border border-white/10 group-hover:bg-indigo-600 group-hover:translate-y-[-10px] group-hover:rotate-[10deg] group-hover:shadow-glow transition-all duration-700 bg-white dark:bg-[#020617] backdrop-blur-xl">
+                      <div className="group-hover:text-white group-hover:scale-110 transition-all duration-700">
+                        {step.icon}
+                      </div>
+                    </div>
+                    <h3 className="text-3xl font-black mb-6 tracking-tight italic group-hover:text-indigo-600 transition-colors uppercase">{step.title}</h3>
+                    <p className="text-slate-500 dark:text-white/40 font-bold text-base leading-relaxed group-hover:text-slate-900 dark:group-hover:text-white/60 transition-colors">{step.desc}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Premium CTA Full Width */}
-      <section id="pricing" className="relative py-40 px-6 overflow-hidden scroll-mt-24">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="max-w-7xl mx-auto bg-slate-950 rounded-[5rem] p-16 md:p-32 text-center text-white relative overflow-hidden shadow-premium-dark ring-1 ring-white/10"
-        >
-          {/* Elite Background with radial glow */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(37,99,235,0.15),transparent)] animate-pulse-soft" />
-          
-          <div className="relative z-10">
-             <h2 className="text-7xl md:text-9xl font-heading font-black tracking-tighter mb-12 leading-[0.85]">
-                Luxury for <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-blue-400">Everyone.</span>
-             </h2>
-             <p className="text-xl md:text-2xl mb-16 opacity-60 max-w-2xl mx-auto font-medium leading-relaxed">Join the platform defining the next generation of professional home maintenance.</p>
-             <div className="flex flex-col sm:flex-row gap-8 justify-center items-center">
-                <Button
-                  size="lg"
-                  variant="premium"
-                  className="h-20 px-16 rounded-[2rem] text-2xl font-black shadow-2xl transition-all hover:scale-105 active:scale-95"
-                  onClick={() => navigate('/signup')}
-                >
-                  Join the Elite
-                  <ArrowRight className="ml-3 size-6" />
-                </Button>
-                <button className="flex items-center gap-4 text-lg font-black group transition-all hover:opacity-80">
-                   <div className="size-14 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-white/10 transition-all border border-white/10 backdrop-blur-md">
-                      <Smartphone className="size-6" />
-                   </div>
-                   Elite App Access
-                </button>
-             </div>
-          </div>
-        </motion.div>
-      </section>
-      
-      {/* Footer */}
-      <footer className="py-24 border-t bg-background">
-        <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-4 gap-20">
-           <div className="md:col-span-2 space-y-8">
-              <div className="flex items-center gap-2">
-                 <div className="size-8 rounded-lg bg-primary flex items-center justify-center text-white">
-                    <Zap className="size-5 fill-white" />
-                 </div>
-                 <span className="text-xl font-heading font-black tracking-tighter italic">CityServe</span>
-              </div>
-              <p className="text-muted-foreground max-w-sm font-medium leading-relaxed">
-                 We are on a mission to organize the world's home services, making them accessible, reliable, and premium for everyone, everywhere.
-              </p>
-              <div className="flex gap-4">
-                 {[1,2,3,4].map(i => (
-                    <div key={i} className="size-10 rounded-xl bg-secondary hover:bg-primary hover:text-white transition-all cursor-pointer flex items-center justify-center">
-                       <Heart className="size-4" />
+      {/* Interactive CTA Section - Effective & Global */}
+      <section id="cta" className="py-40 px-6">
+        <div className="max-w-7xl mx-auto">
+           <motion.div 
+             initial={{ opacity: 0, y: 50 }}
+             whileInView={{ opacity: 1, y: 0 }}
+             viewport={{ once: true }}
+             transition={{ duration: 1 }}
+             className="relative p-16 md:p-32 rounded-[6rem] bg-[#020617] border border-white/5 overflow-hidden text-center shadow-[0_50px_100px_-20px_rgba(0,0,0,1)] group/cta"
+           >
+              {/* Dynamic Gradients */}
+              <div className="absolute inset-0 bg-gradient-to-br from-indigo-900/40 via-transparent to-blue-900/30 opacity-0 group-hover/cta:opacity-100 transition-opacity duration-1000" />
+              <motion.div 
+                animate={{ 
+                  scale: [1, 1.2, 1],
+                  opacity: [0.1, 0.2, 0.1],
+                }}
+                transition={{ duration: 8, repeat: Infinity }}
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 size-[800px] bg-indigo-600 rounded-full blur-[160px] pointer-events-none" 
+              />
+              
+              <div className="relative z-10">
+                 <motion.div
+                   initial={{ opacity: 0, y: 20 }}
+                   whileInView={{ opacity: 1, y: 0 }}
+                   transition={{ delay: 0.3 }}
+                 >
+                    <Badge className="bg-white/5 text-indigo-400 border-white/10 mb-12 px-8 py-3 rounded-full uppercase tracking-[0.5em] text-[10px] font-black italic shadow-2xl">
+                       Join the global network
+                    </Badge>
+                    <h2 className="text-6xl md:text-[8rem] font-black tracking-tighter text-white mb-12 leading-[0.8] italic">
+                       Appointments <br /> <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-white to-blue-400">Made Simple.</span>
+                    </h2>
+                    <p className="text-xl md:text-3xl text-white/30 font-bold mb-20 max-w-3xl mx-auto leading-relaxed italic">
+                       Book trusted professionals anytime, anywhere. Experience the premium standard of expertise redefine your every day.
+                    </p>
+                    
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-10">
+                       <Button 
+                         className="h-24 px-16 rounded-[2rem] bg-indigo-600 hover:bg-white text-white hover:text-[#020617] font-black uppercase tracking-[0.2em] text-[11px] shadow-glow hover:shadow-2xl group/btn transition-all duration-700" 
+                         onClick={() => navigate("/signup")}
+                       >
+                          Start Booking Now
+                          <ArrowRight className="size-6 ml-6 group-hover/btn:rotate-[-45deg] group-hover/btn:scale-125 transition-all duration-700" />
+                       </Button>
+                       <Button 
+                         variant="outline" 
+                         className="h-24 px-16 rounded-[2rem] border-white/10 hover:border-white/20 hover:bg-white/5 text-white font-black uppercase tracking-[0.2em] text-[11px] bg-white/[0.02] backdrop-blur-3xl shadow-2xl transition-all duration-700"
+                         onClick={() => window.open("#", "_blank")}
+                       >
+                          <Download className="size-5 mr-4" /> Download App
+                       </Button>
                     </div>
-                 ))}
+
+                    {/* Stats Counter Feel */}
+                    <div className="mt-32 grid grid-cols-2 md:grid-cols-3 gap-12 max-w-4xl mx-auto opacity-40 group-hover/cta:opacity-100 transition-opacity duration-1000">
+                       <div>
+                          <p className="text-4xl font-black text-white italic">50K+</p>
+                          <p className="text-[9px] font-black text-indigo-400 uppercase tracking-widest mt-2">Verified Users</p>
+                       </div>
+                       <div>
+                          <p className="text-4xl font-black text-white italic">2.5K+</p>
+                          <p className="text-[9px] font-black text-indigo-400 uppercase tracking-widest mt-2">Active Pros</p>
+                       </div>
+                       <div className="hidden md:block">
+                          <p className="text-4xl font-black text-white italic">120+</p>
+                          <p className="text-[9px] font-black text-indigo-400 uppercase tracking-widest mt-2">Core Sectors</p>
+                       </div>
+                    </div>
+                 </motion.div>
               </div>
+           </motion.div>
+        </div>
+      </section>
+
+      {/* Footer Branding */}
+      <footer className="py-32 px-6 border-t border-slate-200 dark:border-white/5 bg-slate-50/10 dark:bg-black/20">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-16 text-center md:text-left">
+           <div className="flex flex-col gap-8">
+              <div className="flex items-center gap-3 justify-center md:justify-start">
+                <div className="size-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-indigo-600/30">
+                  <Zap className="size-8 text-white fill-white" />
+                </div>
+                <span className="text-4xl font-black tracking-tighter italic">CITY<span className="text-indigo-600">SERVE</span></span>
+              </div>
+              <p className="text-xs font-black text-slate-500 dark:text-white/20 uppercase tracking-[0.8em]">Defining The Elite Standard</p>
            </div>
            
-           <div>
-              <h4 className="font-black uppercase tracking-widest text-xs mb-8 text-primary">Company</h4>
-              <ul className="space-y-4 font-bold text-muted-foreground">
-                 <li className="hover:text-foreground cursor-pointer transition-colors">About Us</li>
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Impact & Sustainability</li>
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Careers</li>
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Press Release</li>
-              </ul>
-           </div>
-
-           <div>
-              <h4 className="font-black uppercase tracking-widest text-xs mb-8 text-primary">Support</h4>
-              <ul className="space-y-4 font-bold text-muted-foreground">
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Help Center</li>
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Safety for Users</li>
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Safety for Professionals</li>
-                 <li className="hover:text-foreground cursor-pointer transition-colors">Contact Support</li>
-              </ul>
+           <div className="flex gap-20">
+              <div>
+                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400 dark:text-white/50 mb-10 italic">Universe</p>
+                 <ul className="space-y-5 text-xs font-black text-slate-600 dark:text-white/40 uppercase tracking-widest font-sans">
+                    <li className="hover:text-indigo-600 cursor-pointer transition-colors">Platform</li>
+                    <li className="hover:text-indigo-600 cursor-pointer transition-colors">Network</li>
+                    <li className="hover:text-indigo-600 cursor-pointer transition-colors">Ecosystem</li>
+                 </ul>
+              </div>
+              <div>
+                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400 dark:text-white/50 mb-10 italic">Protocol</p>
+                 <ul className="space-y-5 text-xs font-black text-slate-600 dark:text-white/40 uppercase tracking-widest font-sans">
+                    <li className="hover:text-indigo-600 cursor-pointer transition-colors">Privacy</li>
+                    <li className="hover:text-indigo-600 cursor-pointer transition-colors">Terms</li>
+                    <li className="hover:text-indigo-600 cursor-pointer transition-colors">Compliance</li>
+                 </ul>
+              </div>
            </div>
         </div>
-        <div className="max-w-7xl mx-auto px-6 mt-20 pt-10 border-t flex flex-col md:flex-row justify-between items-center gap-6">
-          <p className="text-muted-foreground font-medium text-sm">© {new Date().getFullYear()} CityServe Platform. All rights reserved.</p>
-          <div className="flex gap-10 text-xs font-black uppercase tracking-widest text-muted-foreground">
-             <a href="#" className="hover:text-primary">Privacy Policy</a>
-             <a href="#" className="hover:text-primary">Terms of Service</a>
-          </div>
+        <div className="max-w-7xl mx-auto mt-32 pt-12 border-t border-slate-200 dark:border-white/5 flex flex-col md:flex-row items-center justify-between gap-8 text-[11px] font-black uppercase tracking-[0.3em] text-slate-400 dark:text-white/20">
+           <p>&copy; 2026 CityServe Global Hub. All rights reserved.</p>
+           <div className="flex items-center gap-12">
+              <span className="hover:text-white cursor-pointer transition-colors">Global Presence</span>
+              <div className="size-2 rounded-full bg-indigo-600 animate-pulse" />
+              <span className="hover:text-white cursor-pointer transition-colors">System Status: Active</span>
+           </div>
         </div>
       </footer>
     </div>

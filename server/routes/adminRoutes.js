@@ -12,12 +12,6 @@ const {
     getPendingServices,
     approveService,
     rejectService,
-    createVerificationRequirement,
-    getVerificationRequirements,
-    updateVerificationRequirement,
-    deleteVerificationRequirement,
-    getIdentityVerificationRequests,
-    processIdentityVerification,
 } = require('../controllers/adminController');
 const { adminUpdateBookingStatus } = require('../controllers/bookingController');
 const { protect, admin } = require('../middleware/authMiddleware');
@@ -40,15 +34,5 @@ router.put('/bookings/:id/status', protect, admin, adminUpdateBookingStatus);
 router.get('/pending-services', protect, admin, getPendingServices);
 router.put('/approve-service/:id', protect, admin, approveService);
 router.put('/reject-service/:id', protect, admin, rejectService);
-
-// Verification Requirements
-router.get('/verification-requirements', protect, admin, getVerificationRequirements);
-router.post('/verification-requirements', protect, admin, createVerificationRequirement);
-router.put('/verification-requirements/:id', protect, admin, updateVerificationRequirement);
-router.delete('/verification-requirements/:id', protect, admin, deleteVerificationRequirement);
-
-// Identity Verification Requests
-router.get('/identity-verification', protect, admin, getIdentityVerificationRequests);
-router.put('/identity-verification/:id', protect, admin, processIdentityVerification);
 
 module.exports = router;

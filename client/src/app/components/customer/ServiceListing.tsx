@@ -1,386 +1,242 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { motion, AnimatePresence } from 'motion/react';
-import { Card, CardContent } from '../ui/card';
-import { Button } from '../ui/button';
-import { Badge } from '../ui/badge';
-import { Skeleton } from '../ui/skeleton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { Star, Clock, MapPin, SlidersHorizontal, Search, Heart, ArrowLeft, ChevronRight } from 'lucide-react';
-import API from '../../lib/api';
-import { toast } from 'sonner';
-import { ProviderBadges } from '../ui/ProviderBadges';
-import { EmptyState } from '../ui/EmptyState';
-
-const containerVariants: any = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08 }
-  }
-};
-
-const itemVariants: any = {
-  hidden: { opacity: 0, y: 30 },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    transition: { 
-      duration: 0.5, 
-      ease: [0.22, 1, 0.36, 1]
-    } 
-  }
-};
+﻿import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { motion, AnimatePresence } from "motion/react";
+import { Card, CardContent } from "../ui/card";
+import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
+import { 
+  Star, MapPin, Clock, ShieldCheck, 
+  ArrowRight, Search, Loader2, Sparkles, ChevronLeft, LayoutGrid, Layers, ChevronRight
+} from "lucide-react";
+import API from "../../lib/api";
 
 export function ServiceListing() {
   const navigate = useNavigate();
-  const { category } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const [services, setServices] = useState<any[]>([]);
-  const [locations, setLocations] = useState<any[]>([]);
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [subServices, setSubServices] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
+  
+  const [view, setView] = useState<"categories" | "subservices" | "listings">("categories");
+  const [selectedCategory, setSelectedCategory] = useState<any>(null);
+  const [selectedSubService, setSelectedSubService] = useState<any>(null);
 
-  const locationParam = searchParams.get('location') || '';
-  const [selectedLocation, setSelectedLocation] = useState(locationParam);
-
-  const categoryName = category === 'all' || !category
-    ? ''
-    : category.replace(/-/g, ' ');
-
-  const fetchServices = async (cat: string, loc: string) => {
+  const fetchCategories = async () => {
     setLoading(true);
     try {
-      const params: Record<string, string> = {};
-      if (cat) params.category = cat;
-      if (loc) params.location = loc;
-
-      const { data } = await API.get('/services', { params });
-      setServices(data);
+      const { data } = await API.get("/categories/all");
+      setCategories(data);
     } catch (error) {
-      console.error('Error fetching services:', error);
-      toast.error('Failed to load services');
+      console.error("Fetch categories failed", error);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchLocations = async () => {
+  const fetchSubServices = async (categoryId: string) => {
+    setLoading(true);
     try {
-      const { data } = await API.get('/locations');
-      setLocations(data);
+      const { data } = await API.get(`/subservices/category/${categoryId}`);
+      setSubServices(data);
     } catch (error) {
-      console.error('Error fetching locations:', error);
+      console.error("Fetch subservices failed", error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const fetchFavorites = async () => {
+  const fetchListings = async (categoryName: string, subServiceName: string) => {
+    setLoading(true);
     try {
-      const { data } = await API.get('/favorites');
-      setFavorites(data.map((f: any) => f.service?._id).filter(Boolean));
+      const { data } = await API.get(`/services?category=${encodeURIComponent(categoryName)}&subCategory=${encodeURIComponent(subServiceName)}`);
+      setServices(data);
     } catch (error) {
-      console.error('Error fetching favorites:', error);
-    }
-  };
-
-  const toggleFavorite = async (serviceId: string) => {
-    try {
-      const userInfo = localStorage.getItem('userInfo');
-      if (!userInfo) {
-        toast.error('Please login to add favorites');
-        return;
-      }
-
-      const { data } = await API.post('/favorites/toggle', { serviceId });
-      if (data.isFavorite) {
-        setFavorites([...favorites, serviceId]);
-        toast.success('Added to favorites');
-      } else {
-        setFavorites(favorites.filter(id => id !== serviceId));
-        toast.success('Removed from favorites');
-      }
-    } catch (error) {
-      toast.error('Failed to update favorites');
+      console.error("Fetch listings failed", error);
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLocations();
-    fetchFavorites();
-  }, []);
+    const jumpTo = searchParams.get("jumpTo");
+    const categoryId = searchParams.get("categoryId");
+    const categoryName = searchParams.get("categoryName");
 
-  useEffect(() => {
-    const loc = searchParams.get('location') || '';
-    setSelectedLocation(loc);
-    fetchServices(categoryName, loc);
-  }, [category, searchParams]);
-
-  const handleLocationChange = (val: string) => {
-    setSelectedLocation(val);
-    const params = new URLSearchParams(searchParams);
-    if (val && val !== 'all') {
-      params.set('location', val);
+    if (jumpTo === "subservices" && categoryId && categoryName) {
+      setSelectedCategory({ _id: categoryId, name: categoryName });
+      fetchSubServices(categoryId);
+      setView("subservices");
     } else {
-      params.delete('location');
+      fetchCategories();
+      setView("categories");
     }
-    setSearchParams(params);
+  }, [searchParams]);
+
+  const handleCategorySelect = (category: any) => {
+     setSelectedCategory(category);
+     fetchSubServices(category._id);
+     setView("subservices");
   };
 
-  const handleClearLocation = () => {
-    setSelectedLocation('');
-    const params = new URLSearchParams(searchParams);
-    params.delete('location');
-    setSearchParams(params);
+  const handleSubServiceSelect = (sub: any) => {
+     setSelectedSubService(sub);
+     fetchListings(selectedCategory.name, sub.name);
+     setView("listings");
   };
 
-  const pageTitle = categoryName
-    ? `${categoryName.charAt(0).toUpperCase() + categoryName.slice(1)}`
-    : 'All Services';
+  const goBack = () => {
+     if (view === "listings") {
+        setView("subservices");
+        setSelectedSubService(null);
+     } else if (view === "subservices") {
+        setView("categories");
+        setSelectedCategory(null);
+        if (categories.length === 0) fetchCategories();
+     }
+  };
 
   return (
-    <div className="space-y-10 pb-16">
-      {/* Advanced Premium Header - 10x Elevation */}
-      <section className="relative bg-[#020617] rounded-[3rem] p-10 md:p-16 overflow-hidden border border-white/5 shadow-premium-dark group">
-        {/* Ambient Decorative Elements */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 size-96 bg-primary/10 rounded-full blur-[100px] animate-pulse-soft" />
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 size-80 bg-indigo-500/10 rounded-full blur-[80px]" />
-        
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="relative z-10">
-          <button 
-            onClick={() => navigate('/customer')}
-            className="group/back flex items-center gap-3 text-white/50 font-black text-xs uppercase tracking-[0.2em] mb-10 hover:text-white transition-all"
-          >
-            <div className="size-8 rounded-full bg-white/5 border border-white/10 flex items-center justify-center group-hover/back:bg-primary/20 group-hover/back:border-primary/20 transition-all">
-              <ArrowLeft className="size-4" />
-            </div>
-            Back to Dashboard
-          </button>
-          
-          <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-12">
-            <div className="max-w-2xl">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="h-1 w-12 bg-primary rounded-full" />
-                <span className="text-[10px] font-black uppercase text-primary tracking-[0.3em]">Premium Collections</span>
+    <div className="min-h-screen bg-[#020617] text-white pt-32 pb-40 px-6 sm:px-12">
+      <div className="max-w-7xl mx-auto space-y-16">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
+           <div className="space-y-3">
+              <div className="flex items-center gap-4">
+                 {view !== "categories" && (
+                   <Button variant="ghost" size="icon" onClick={goBack} className="rounded-xl bg-white/5 border border-white/10 hover:bg-white hover:text-black transition-all">
+                      <ChevronLeft className="size-5" />
+                   </Button>
+                 )}
+                 <h1 className="text-5xl font-black italic tracking-tighter">
+                   {view === "categories" ? "Professional Hub" : 
+                    view === "subservices" ? selectedCategory.name :
+                    selectedSubService.name}
+                 </h1>
               </div>
-              <h1 className="text-5xl md:text-7xl font-heading font-black tracking-tighter text-white mb-6 capitalize leading-none">
-                {pageTitle}
-              </h1>
-              <div className="flex items-center gap-3">
-                {!loading && (
-                  <>
-                    <Badge variant="glass" className="bg-primary/20 text-primary border-primary/20 px-3 py-1 text-xs">{services.length} Listings</Badge>
-                    <span className="text-sm font-medium text-white/40">Hand-picked professionals for your serenity</span>
-                  </>
-                )}
-              </div>
-            </div>
+              <p className="text-slate-500 font-bold uppercase tracking-[0.3em] text-[10px]">
+                {view === "categories" ? "Drill down into our elite service taxonomy" : 
+                 view === "subservices" ? `Select a specific ${selectedCategory.name.toLowerCase()} specialty` :
+                 `Verified ${selectedSubService.name.toLowerCase()} experts ready for action`}
+              </p>
+           </div>
+           
+           <div className="relative group max-w-md w-full">
+              <Search className="absolute left-6 top-1/2 -translate-y-1/2 size-5 text-slate-500" />
+              <input 
+                type="text" 
+                placeholder="Search taxonomy..." 
+                className="w-full h-16 bg-[#0d0e1b] border-2 border-white/5 rounded-2xl pl-16 pr-8 font-bold text-white placeholder:text-slate-700 focus:border-indigo-600/50 transition-all outline-none"
+              />
+           </div>
+        </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch gap-4 sm:w-auto w-full">
-              <div className="relative group/select">
-                <div className="absolute inset-0 bg-primary/20 blur-xl opacity-0 group-hover/select:opacity-100 transition-opacity duration-500 rounded-2xl" />
-                <div className="relative flex items-center h-14 min-w-[260px] px-5 bg-white/5 hover:bg-white/10 border border-white/10 backdrop-blur-xl rounded-2xl transition-all duration-300">
-                  <MapPin className="size-5 text-primary mr-3 shrink-0" />
-                  <Select
-                    value={selectedLocation || 'all'}
-                    onValueChange={(v) => handleLocationChange(v === 'all' ? '' : v)}
-                  >
-                    <SelectTrigger className="w-full border-none bg-transparent h-full text-white font-black p-0 focus:ring-0 shadow-none">
-                      <SelectValue placeholder="All Cities" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-2xl border-white/10 bg-black/95 backdrop-blur-2xl shadow-premium-dark">
-                      <SelectItem value="all" className="py-3 text-white/50 focus:bg-white/5 focus:text-white rounded-xl mx-1 my-0.5">All Locations</SelectItem>
-                      {locations.map((loc) => (
-                        <SelectItem key={loc._id} value={loc.city_name} className="py-3 text-white/80 focus:bg-primary/20 focus:text-white rounded-xl mx-1 my-0.5">
-                          {loc.city_name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <Button 
-                variant="outline" 
-                className="h-14 px-8 rounded-2xl font-black text-xs uppercase tracking-widest border-white/10 bg-white/5 hover:bg-white/10 text-white transition-all shadow-premium"
-              >
-                <SlidersHorizontal className="size-4 mr-3 text-primary" /> 
-                Refine
-              </Button>
-            </div>
+        {loading ? (
+          <div className="flex justify-center py-40">
+             <Loader2 className="size-16 animate-spin text-indigo-600" />
           </div>
-        </motion.div>
-      </section>
-
-      {/* Results Section */}
-      <section>
-        <AnimatePresence mode="wait">
-          {loading ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <motion.div 
-                  key={i} 
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.1 }}
-                  className="space-y-6"
-                >
-                  <Skeleton className="h-64 rounded-[2.5rem] bg-card/40" />
-                  <div className="px-4 space-y-3">
-                    <Skeleton className="h-8 w-3/4 rounded-xl bg-card/40" />
-                    <Skeleton className="h-4 w-1/2 rounded-lg bg-card/40" />
-                    <div className="flex gap-2 pt-2">
-                       <Skeleton className="h-10 px-4 rounded-xl bg-card/40" />
-                       <Skeleton className="h-10 px-4 rounded-xl bg-card/40" />
-                    </div>
-                  </div>
+        ) : (
+          <AnimatePresence mode="wait">
+             {view === "categories" && (
+                <motion.div key="categories" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="grid grid-cols-2 lg:grid-cols-4 gap-10">
+                   {categories.map((cat) => (
+                      <Card key={cat._id} className="group bg-[#0d0e1b] border-white/5 hover:border-indigo-600/30 rounded-[3rem] overflow-hidden cursor-pointer transition-all duration-700 shadow-2xl border-2" onClick={() => handleCategorySelect(cat)}>
+                         <CardContent className="p-12 text-center aspect-square flex flex-col items-center justify-center relative">
+                            <div className="absolute inset-x-0 -top-10 h-32 bg-indigo-600/5 blur-3xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <div className="mb-8 size-24 rounded-[2rem] bg-indigo-600/5 border border-white/5 flex items-center justify-center group-hover:bg-white group-hover:scale-110 group-hover:rotate-[10deg] transition-all duration-1000 overflow-hidden">
+                               {cat.image ? <img src={`http://localhost:5000${cat.image}`} className="w-full h-full object-cover" /> : <LayoutGrid className="size-10 text-indigo-500" />}
+                            </div>
+                            <h3 className="font-black text-xs uppercase tracking-[0.2em] group-hover:text-white transition-colors">{cat.name}</h3>
+                            <ChevronRight className="size-5 text-white/10 group-hover:text-white group-hover:translate-x-2 transition-all mt-6" />
+                         </CardContent>
+                      </Card>
+                   ))}
                 </motion.div>
-              ))}
-            </div>
-          ) : services.length === 0 ? (
-            <EmptyState
-              key="empty"
-              emoji="🏜️"
-              title="No matching services"
-              description={`We couldn't find any ${categoryName} experts in ${selectedLocation || 'your area'} today. Try searching all locations?`}
-              actionLabel="Show All Locations"
-              onAction={handleClearLocation}
-            />
-          ) : (
-            <motion.div 
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
-            >
-              {services.map((service) => (
-                <motion.div key={service._id} variants={itemVariants}>
-                  <Card 
-                    className="group border border-white/5 bg-card/40 hover:bg-card shadow-sm hover:shadow-premium-dark rounded-[2.5rem] overflow-hidden transition-all duration-700 flex flex-col h-full cursor-pointer"
-                    onClick={() => navigate(`/customer/book/${service._id}`)}
-                  >
-                    <div className="relative h-64 overflow-hidden">
-                      <div className="absolute top-6 left-6 z-10 flex flex-col gap-2">
-                        <Badge variant="glass" className="bg-black/60 backdrop-blur-xl text-white border-white/10 font-black px-3 py-1 rounded-xl flex items-center gap-2 w-fit shadow-2xl">
-                          <Star className="size-3.5 fill-yellow-400 text-yellow-400" />
-                          {service.averageRating > 0 ? service.averageRating.toFixed(1) : 'New'}
-                        </Badge>
-                        {selectedLocation && service.covered_areas?.some((area: string) => area.toLowerCase().includes(selectedLocation.toLowerCase())) && (
-                          <Badge className="bg-primary text-white border-0 font-black px-3 py-1 rounded-xl flex items-center gap-2 w-fit shadow-glow animate-pulse">
-                            🔥 Nearby
-                          </Badge>
-                        )}
-                      </div>
-                      
-                      <div className="absolute top-6 right-6 z-10">
-                        <Button
-                          size="icon"
-                          variant="secondary"
-                          className="size-11 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/10 hover:bg-primary hover:border-primary transition-all duration-500 overflow-hidden group/fav shadow-2xl"
-                          onClick={(e) => { e.stopPropagation(); toggleFavorite(service._id); }}
-                        >
-                          <Heart className={`size-5 transition-all duration-500 ${favorites.includes(service._id) ? 'fill-white text-white scale-125' : 'text-white'}`} />
-                        </Button>
-                      </div>
+             )}
 
-                      {service.image ? (
-                        <img
-                          src={service.image}
-                          alt={service.title}
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000 ease-out"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-[#020617] flex items-center justify-center">
-                           <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform duration-500">
-                             <Search className="size-10" />
-                           </div>
-                        </div>
-                      )}
-
-                      <div className="absolute bottom-6 left-6 z-10">
-                        <div className="rounded-2xl bg-[#020617]/80 backdrop-blur-2xl border border-white/10 px-5 py-3 shadow-2xl">
-                          <p className="text-[10px] font-black uppercase text-white/40 tracking-[0.2em] mb-1 leading-none">Price starts at</p>
-                          <p className="text-2xl font-heading font-black text-white leading-none">₹{service.price}</p>
-                        </div>
+             {view === "subservices" && (
+                <motion.div key="subservices" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                   {subServices.length === 0 ? (
+                      <div className="col-span-full py-40 text-center border-2 border-dashed border-white/5 rounded-[3rem]">
+                         <p className="text-slate-500 font-black uppercase tracking-widest text-xs">No specialized services discovered under this pillar</p>
                       </div>
-                    </div>
-
-                    <CardContent className="p-8 pb-10 flex flex-col flex-1">
-                      <div className="flex-1 mb-8">
-                        <h3 className="text-2xl font-heading font-black mb-4 line-clamp-1 group-hover:text-primary transition-colors text-white tracking-tight">
-                          {service.title}
-                        </h3>
-                        <div className="flex flex-col gap-3 mb-6">
-                          <div className="flex flex-wrap items-center gap-3 text-[10px] font-black uppercase tracking-[0.1em] text-white/60">
-                            <span className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-xl border border-white/5">
-                              <MapPin className="size-3.5 text-primary" /> {service.location}
-                            </span>
-                            {service.estimated_time && (
-                              <span className="flex items-center gap-2 bg-primary/10 text-primary px-3 py-1.5 rounded-xl border border-primary/10">
-                                <Clock className="size-3.5" /> {service.estimated_time}
-                              </span>
-                            )}
-                          </div>
-                          
-                          {(service.landmark || service.distance_from_landmark || service.map_link) && (
-                            <div className="flex items-center justify-between gap-2">
-                               <div className="text-[11px] font-bold text-primary/80 flex items-center gap-2 italic">
-                                 <span>📍 Only {service.distance_from_landmark}km from {service.landmark}</span>
+                   ) : (
+                      subServices.map((sub) => (
+                         <Card key={sub._id} className="group bg-[#0d0e1b] border-white/5 hover:bg-indigo-600/5 border-2 hover:border-indigo-600/30 rounded-[2.5rem] p-10 cursor-pointer transition-all duration-500 relative overflow-hidden" onClick={() => handleSubServiceSelect(sub)}>
+                            <div className="flex items-center justify-between mb-6">
+                               <div className="size-14 rounded-2xl bg-indigo-600/10 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                                  <Layers className="size-6" />
                                </div>
-                               {service.map_link && (
-                                 <Button 
-                                   variant="ghost" 
-                                   size="sm" 
-                                   className="h-7 px-3 rounded-lg bg-primary/5 text-primary border border-primary/20 text-[9px] font-black uppercase tracking-widest hover:bg-primary hover:text-white transition-all"
-                                   onClick={(e) => {
-                                      e.stopPropagation();
-                                      window.open(service.map_link, '_blank');
-                                   }}
-                                 >
-                                    View Map
-                                 </Button>
-                               )}
+                               <ArrowRight className="size-5 text-white/10 group-hover:text-white group-hover:translate-x-2 transition-all" />
                             </div>
-                          )}
-
-                          {service.covered_areas && service.covered_areas.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-2">
-                               {service.covered_areas.map((area: string, idx: number) => (
-                                 <span key={idx} className="text-[9px] font-black text-white/40 bg-white/5 px-2 py-0.5 rounded-md border border-white/5">
-                                    {area}
-                                 </span>
-                               ))}
-                            </div>
-                          )}
-                        </div>
-                        <p className="text-sm text-white/40 line-clamp-2 leading-relaxed font-medium group-hover:text-white/60 transition-colors">
-                          {service.description}
-                        </p>
-                      </div>
-
-                      <div className="pt-8 border-t border-white/5 flex items-center justify-between">
-                         <div className="flex items-center gap-4 min-w-0">
-                            <div className="size-11 rounded-2xl bg-primary/20 text-primary border border-primary/20 flex items-center justify-center font-black text-sm shrink-0 shadow-glow">
-                               {service.provider?.name?.[0]?.toUpperCase()}
-                            </div>
-                             <div className="min-w-0 overflow-hidden">
-                                <p className="text-xs font-black text-white truncate">{service.provider?.name}</p>
-                                <ProviderBadges service={service} className="mt-1" />
-                             </div>
-                          </div>
-                         <div className="flex items-center gap-3">
-                            <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-white/5 hover:bg-primary hover:text-white border border-white/5 transition-all duration-500 shrink-0">
-                                <ChevronRight className="size-6" />
-                            </Button>
-                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                            <h4 className="text-xl font-black text-white italic tracking-tighter mb-4">{sub.name}</h4>
+                            <p className="text-slate-500 text-sm font-medium line-clamp-2 leading-relaxed">"{sub.description || `Verified professional ${sub.name.toLowerCase()} assistance for your requirements.`}"</p>
+                         </Card>
+                      ))
+                   )}
                 </motion.div>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
+             )}
+
+             {view === "listings" && (
+                <motion.div key="listings" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="grid md:grid-cols-2 lg:grid-cols-3 gap-12">
+                   {services.length === 0 ? (
+                      <div className="col-span-full py-40 text-center border-2 border-dashed border-white/5 rounded-[3rem]">
+                         <Sparkles className="size-16 mx-auto mb-6 text-slate-800" />
+                         <p className="text-slate-500 font-black uppercase tracking-widest text-xs tracking-[0.2em]">No provider registries found for this specialty yet</p>
+                      </div>
+                   ) : (
+                      services.map((service) => (
+                        <motion.div layout key={service._id} className="group cursor-pointer" onClick={() => navigate(`/customer/book/${service._id}`)}>
+                           <Card className="bg-[#0d0e1b] border-white/5 rounded-[3.5rem] overflow-hidden shadow-2xl transition-all duration-1000 hover:scale-[1.02] border-0 ring-2 ring-white/5 hover:ring-indigo-600/30">
+                              <div className="relative aspect-[16/10] overflow-hidden">
+                                 <img src={service.image ? `http://localhost:5000${service.image}` : "https://via.placeholder.com/800x500"} className="w-full h-full object-cover group-hover:scale-110 transition-all duration-[2000ms] grayscale-[0.2] group-hover:grayscale-0" />
+                                 <div className="absolute inset-0 bg-gradient-to-t from-[#0d0e1b] via-transparent to-transparent" />
+                                 <div className="absolute top-8 left-8">
+                                    <Badge className="bg-white/10 backdrop-blur-3xl text-white font-black px-5 py-2.5 rounded-2xl text-[10px] uppercase tracking-widest border-white/10">
+                                       <ShieldCheck className="size-3.5 mr-2 text-indigo-400" /> Verified 
+                                    </Badge>
+                                 </div>
+                                 <div className="absolute bottom-8 left-10">
+                                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-400 mb-2">{service.provider?.name}</p>
+                                    <h3 className="text-2xl font-black italic tracking-tighter text-white leading-tight">{service.title}</h3>
+                                 </div>
+                              </div>
+                              <CardContent className="p-10 space-y-10">
+                                 <div className="grid grid-cols-2 gap-8 font-bold text-sm">
+                                    <div className="space-y-1">
+                                       <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Vicinity</p>
+                                       <div className="flex items-center gap-2"><MapPin className="size-4 text-indigo-500" />{service.location}</div>
+                                    </div>
+                                    <div className="space-y-1">
+                                       <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Expertise</p>
+                                       <div className="flex items-center gap-2 text-indigo-400 uppercase text-[11px]">{service.experience || 5} yrs exp</div>
+                                    </div>
+                                 </div>
+                                 <div className="flex items-center justify-between p-6 bg-white/5 rounded-[2rem] border border-white/10">
+                                    <div className="flex flex-col gap-1">
+                                       <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Premium Rate</p>
+                                       <span className="text-4xl font-black text-white italic tracking-tighter">₹{service.price}</span>
+                                    </div>
+                                    <div className="flex flex-col items-end gap-1.5">
+                                       <div className="flex items-center gap-1.5 bg-indigo-600 shadow-glow px-3 py-1.5 rounded-xl">
+                                          <Star className="size-3.5 fill-white text-white" />
+                                          <span className="text-[11px] font-black text-white">{service.averageRating || 4.8}</span>
+                                       </div>
+                                       <span className="text-[9px] font-black text-white/30 uppercase tracking-widest">{service.numReviews || 120} reviews</span>
+                                    </div>
+                                 </div>
+                                 <Button className="w-full h-20 rounded-[1.5rem] bg-indigo-600 hover:bg-white text-white hover:text-black font-black uppercase tracking-widest text-xs shadow-2xl shadow-indigo-600/20 transition-all duration-700">
+                                    Secure Session <ArrowRight className="size-4 ml-2" />
+                                 </Button>
+                              </CardContent>
+                           </Card>
+                        </motion.div>
+                      ))
+                   )}
+                </motion.div>
+             )}
+          </AnimatePresence>
+        )}
+      </div>
     </div>
   );
 }

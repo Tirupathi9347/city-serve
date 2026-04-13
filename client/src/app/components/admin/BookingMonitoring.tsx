@@ -23,7 +23,7 @@ export function BookingMonitoring() {
       setBookings(data);
     } catch (error) {
       console.error('Error fetching admin bookings:', error);
-      toast.error('Failed to load bookings');
+      toast.error('Failed to load appointments');
     } finally {
       setLoading(false);
     }
@@ -37,7 +37,7 @@ export function BookingMonitoring() {
     setUpdatingId(bookingId);
     try {
       await API.put(`/admin/bookings/${bookingId}/status`, { status: newStatus });
-      toast.success(`Booking status updated to ${newStatus}`);
+      toast.success(`Appointment status updated to ${newStatus}`);
       
       // Update local state
       setBookings(bookings.map(b => 
@@ -80,7 +80,7 @@ export function BookingMonitoring() {
 
   const stats = [
     {
-      title: 'Total Bookings',
+      title: 'Total Appointments',
       value: filteredBookings.length,
       icon: Calendar,
       color: 'text-blue-600',
@@ -109,7 +109,7 @@ export function BookingMonitoring() {
         className="flex flex-col md:flex-row md:items-center justify-between gap-4"
       >
         <div>
-          <h1 className="text-4xl font-heading font-black tracking-tight">Booking Monitoring</h1>
+          <h1 className="text-4xl font-heading font-black tracking-tight">Appointment Monitoring</h1>
           <p className="text-muted-foreground font-medium mt-1">Manage and override service request statuses</p>
         </div>
       </motion.div>
@@ -132,7 +132,7 @@ export function BookingMonitoring() {
                       <Icon className="size-6" />
                     </div>
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{stat.title}</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Total Appointments</p>
                       <p className="text-2xl font-heading font-black">{stat.value}</p>
                     </div>
                   </div>
@@ -226,7 +226,7 @@ export function BookingMonitoring() {
                     </TableCell>
                     <TableCell>
                       <div className="text-xs font-bold">{new Date(booking.date).toLocaleDateString()}</div>
-                      <div className="text-[10px] font-medium text-muted-foreground">{booking.time_slot}</div>
+                      <div className="text-[10px] font-medium text-muted-foreground">{booking.appointmentStartTime || booking.time_slot}</div>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm font-black text-primary">₹{booking.price || booking.service?.price}</div>

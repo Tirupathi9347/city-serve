@@ -40,9 +40,9 @@ export const showLocalNotification = async (title: string, options?: Notificatio
  * Simulates a booking notification
  */
 export const notifyBookingConfirmed = (bookingId: string) => {
-  showLocalNotification('Booking Confirmed! 🎉', {
-    body: `Your booking #${bookingId.slice(-6).toUpperCase()} has been confirmed.`,
-    tag: 'booking-confirmed',
+  showLocalNotification('Appointment Confirmed! 🎉', {
+    body: `Your appointment #${bookingId.slice(-6).toUpperCase()} has been confirmed.`,
+    tag: 'appointment-confirmed',
     data: { url: '/customer/bookings' }
   });
 };

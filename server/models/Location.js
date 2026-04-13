@@ -1,10 +1,21 @@
-const mongoose = require('mongoose');
+﻿const mongoose = require("mongoose");
 
-const locationSchema = mongoose.Schema({
-    city_name: { type: String, required: true, unique: true },
-    status: { type: String, enum: ['approved', 'pending'], default: 'pending' },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+const locationSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  type: { 
+    type: String, 
+    required: true, 
+    enum: ["country", "state", "district", "village"] 
+  },
+  parentId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: "Location", 
+    default: null 
+  },
+  status: { type: String, enum: ["approved", "pending"], default: "approved" },
 }, { timestamps: true });
 
-const Location = mongoose.model('Location', locationSchema);
-module.exports = Location;
+// Remove the unique index on city_name if it persists
+locationSchema.index({ city_name: 1 }, { unique: false, sparse: true });
+
+module.exports = mongoose.model("Location", locationSchema);

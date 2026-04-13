@@ -1,77 +1,49 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Card, CardContent } from '../ui/card';
-import { Button } from '../ui/button';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
-import { Textarea } from '../ui/textarea';
-import { Badge } from '../ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../ui/dialog';
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { Card, CardContent } from "../ui/card";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { Textarea } from "../ui/textarea";
+import { Badge } from "../ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Dialog, DialogContent } from "../ui/dialog";
 import {
-  Plus, Edit, Trash2, DollarSign, Loader2, MapPin,
-  Clock, CheckCircle, XCircle, Briefcase, RefreshCw
-} from 'lucide-react';
-import API from '../../lib/api';
-import { toast } from 'sonner';
-
-const STATUS_CONFIG: Record<string, {
-  label: string;
-  badgeClass: string;
-  icon: React.ReactNode;
-  cardBorder: string;
-  headerGradient: string;
-  tab: string;
-}> = {
-  pending: {
-    label: 'Pending Approval',
-    badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 border-amber-200 dark:border-amber-700',
-    icon: <Clock className="h-3 w-3" />,
-    cardBorder: 'border-amber-200 dark:border-amber-800/60',
-    headerGradient: 'from-amber-400 to-orange-400',
-    tab: 'Pending',
-  },
-  approved: {
-    label: 'Approved & Live',
-    badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700',
-    icon: <CheckCircle className="h-3 w-3" />,
-    cardBorder: 'border-emerald-200 dark:border-emerald-800/60',
-    headerGradient: 'from-emerald-400 to-teal-400',
-    tab: 'Approved',
-  },
-  rejected: {
-    label: 'Rejected',
-    badgeClass: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 border-red-200 dark:border-red-700',
-    icon: <XCircle className="h-3 w-3" />,
-    cardBorder: 'border-red-200 dark:border-red-800/60',
-    headerGradient: 'from-red-400 to-rose-400',
-    tab: 'Rejected',
-  },
-};
+  Plus, Trash2, Loader2, MapPin, RefreshCw, ShieldCheck, UploadCloud, Image as ImageIcon, X, Globe, Landmark, Building2, Home, Layers, Briefcase
+} from "lucide-react";
+import API from "../../lib/api";
+import { toast } from "sonner";
 
 export function ServiceManagement() {
   const [myServices, setMyServices] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
-  const [locations, setLocations] = useState<any[]>([]);
+  const [subServices, setSubServices] = useState<any[]>([]);
+  
+  const [geoData, setGeoData] = useState({
+     countries: [], states: [], districts: [], villages: []
+  });
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingService, setEditingService] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [activeTab, setActiveTab] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  
   const [formData, setFormData] = useState({
-    title: '', category: '', location: '', price: '', description: '',
-    covered_areas: '', landmark: '', distance_from_landmark: '', estimated_time: '', map_link: ''
+    title: "", category: "", subCategory: "", 
+    country: "", state: "", district: "", village: "",
+    price: "", description: "", experience: "5", image: "",
+    duration: "60", bufferTime: "15"
   });
 
   const fetchServices = async (silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
     try {
-      const { data } = await API.get('/services/provider');
+      const { data } = await API.get("/services/provider");
       setMyServices(data);
-    } catch (error) {
-      console.error('Error fetching services:', error);
-    } finally {
+    } catch (error) { console.error(error); } finally {
       setLoading(false);
       setRefreshing(false);
     }
@@ -79,478 +51,356 @@ export function ServiceManagement() {
 
   const fetchCategories = async () => {
     try {
-      const { data } = await API.get('/categories');
+      const { data } = await API.get("/categories/all");
       setCategories(data);
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    }
+    } catch (error) {}
   };
 
-  const fetchLocations = async () => {
+  const fetchGeoList = async (type: string, parentId: string | null = null) => {
     try {
-      const { data } = await API.get('/locations');
-      setLocations(data);
-    } catch (error) {
-      console.error('Error fetching locations:', error);
-    }
+      const url = parentId ? `/locations?parentId=${parentId}` : `/locations?type=${type}`;
+      const { data } = await API.get(url);
+      return data;
+    } catch (error) { return []; }
   };
 
   useEffect(() => {
-    const init = async () => {
-      await Promise.all([fetchServices(), fetchCategories(), fetchLocations()]);
-    };
-    init();
+    fetchServices();
+    fetchCategories();
   }, []);
 
-  const handleAddService = () => {
+  const handleCountryChange = async (val: string) => {
+    setFormData(prev => ({ ...prev, country: val, state: "", district: "", village: "" }));
+    const c = geoData.countries.find((c: any) => c.name === val);
+    if (c) {
+       const states = await fetchGeoList("state", c._id);
+       setGeoData(prev => ({ ...prev, states, districts: [], villages: [] }));
+    }
+  };
+
+  const handleStateChange = async (val: string) => {
+    setFormData(prev => ({ ...prev, state: val, district: "", village: "" }));
+    const s = geoData.states.find((s: any) => s.name === val);
+    if (s) {
+       const districts = await fetchGeoList("district", s._id);
+       setGeoData(prev => ({ ...prev, districts, villages: [] }));
+    }
+  };
+
+  const handleDistrictChange = async (val: string) => {
+    setFormData(prev => ({ ...prev, district: val, village: "" }));
+    const d = geoData.districts.find((d: any) => d.name === val);
+    if (d) {
+       const villages = await fetchGeoList("village", d._id);
+       setGeoData(prev => ({ ...prev, villages }));
+    }
+  };
+
+  const handleCategoryChange = async (catName: string) => {
+     setFormData(prev => ({ ...prev, category: catName, subCategory: "" }));
+     const cat = categories.find(c => c.name === catName);
+     if (cat) {
+        try {
+           const { data } = await API.get(`/subservices/category/${cat._id}`);
+           setSubServices(data);
+        } catch (error) {}
+     }
+  };
+
+  const preloadData = async (service: any) => {
+     const countries = await fetchGeoList("country");
+     let states = [], districts = [], villages = [];
+
+     if (service.country) {
+        const c = countries.find((c: any) => c.name === service.country);
+        if (c) {
+           states = await fetchGeoList("state", c._id);
+           if (service.state) {
+              const s = states.find((s: any) => s.name === service.state);
+              if (s) {
+                 districts = await fetchGeoList("district", s._id);
+                 if (service.district) {
+                    const d = districts.find((d: any) => d.name === service.district);
+                    if (d) {
+                       villages = await fetchGeoList("village", d._id);
+                    }
+                 }
+              }
+           }
+        }
+     }
+     setGeoData({ countries, states, districts, villages });
+  };
+
+  const handleAddService = async () => {
     setEditingService(null);
-    setFormData({ title: '', category: '', location: '', price: '', description: '' });
+    const { data: profile } = await API.get("/auth/profile");
+    await preloadData(profile);
+    setFormData({
+      title: "", category: "", subCategory: "",
+      country: profile.country || "", state: profile.state || "",
+      district: profile.district || "", village: profile.village || "",
+      price: "", description: "", experience: "5", image: "",
+      duration: "60", bufferTime: "15"
+    });
+    setSubServices([]);
     setIsDialogOpen(true);
   };
 
-  const handleEditService = (service: any) => {
+  const handleEditService = async (service: any) => {
     setEditingService(service);
+    await preloadData(service);
+    
+    const cat = categories.find(c => c.name === service.category);
+    if (cat) {
+       try {
+          const { data } = await API.get(`/subservices/category/${cat._id}`);
+          setSubServices(data);
+       } catch (error) {}
+    }
+
     setFormData({
       title: service.title,
       category: service.category,
-      location: service.location,
+      subCategory: service.subCategory || "",
+      country: service.country || "",
+      state: service.state || "",
+      district: service.district || "",
+      village: service.village || "",
       price: service.price.toString(),
       description: service.description,
-      covered_areas: service.covered_areas ? service.covered_areas.join(', ') : '',
-      landmark: service.landmark || '',
-      distance_from_landmark: service.distance_from_landmark?.toString() || '',
-      estimated_time: service.estimated_time || '',
-      map_link: service.map_link || '',
+      experience: service.experience?.toString() || "5",
+      image: service.image || "",
+      duration: service.duration?.toString() || "60",
+      bufferTime: service.bufferTime?.toString() || "15"
     });
     setIsDialogOpen(true);
   };
 
-  const handleDeleteService = async (serviceId: string) => {
-    if (!confirm('Are you sure you want to delete this service?')) return;
-    try {
-      await API.delete(`/services/${serviceId}`);
-      toast.success('Service deleted');
-      setMyServices(prev => prev.filter(s => s._id !== serviceId));
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Delete failed');
-    }
+  const handleUpload = async (e: any) => {
+     const file = e.target.files?.[0];
+     if (!file) return;
+     const uploadData = new FormData();
+     uploadData.append("image", file);
+     setUploading(true);
+     try {
+       const { data } = await API.post("/upload", uploadData, {
+         headers: { "Content-Type": "multipart/form-data" }
+       });
+       setFormData(prev => ({ ...prev, image: data.image }));
+       toast.success("Artifact Captured");
+     } catch (error) { toast.error("Transmission failed"); } finally { setUploading(false); }
   };
 
   const handleSubmit = async () => {
-    if (!formData.title || !formData.category || !formData.price || !formData.location || !formData.landmark || !formData.distance_from_landmark || !formData.estimated_time) {
-      toast.error('Please fill in all required fields including location details');
+    if (!formData.title || !formData.category || !formData.price) {
+      toast.error("Seal all mandatory professional fields (Title, Category, Rate)");
       return;
     }
     try {
       const payload = { 
         ...formData, 
-        price: parseFloat(formData.price),
-        distance_from_landmark: parseFloat(formData.distance_from_landmark),
-        covered_areas: formData.covered_areas.split(',').map(s => s.trim()).filter(Boolean)
+        price: parseFloat(formData.price), 
+        experience: parseFloat(formData.experience),
+        duration: parseInt(formData.duration),
+        bufferTime: parseInt(formData.bufferTime)
       };
       if (editingService) {
         const { data } = await API.put(`/services/${editingService._id}`, payload);
         setMyServices(prev => prev.map(s => s._id === editingService._id ? data : s));
-        toast.success('Service updated & re-submitted for approval');
+        toast.success("Listing Modified");
       } else {
-        const { data } = await API.post('/services', payload);
-        // Optimistically add to the list immediately so provider sees it right away
+        const { data } = await API.post("/services", payload);
         setMyServices(prev => [data, ...prev]);
-        toast.success('Service submitted for approval! It appears below as Pending.');
-        setActiveTab('pending');
+        toast.success("Listing Registry Synchronized");
       }
       setIsDialogOpen(false);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Operation failed');
-    }
+    } catch (error) { toast.error("Sync Failure"); }
   };
 
-  const counts = {
-    all: myServices.length,
-    pending: myServices.filter(s => (s.status || 'pending') === 'pending').length,
-    approved: myServices.filter(s => s.status === 'approved').length,
-    rejected: myServices.filter(s => s.status === 'rejected').length,
-  };
-
-  const displayedServices = activeTab === 'all'
-    ? myServices
-    : myServices.filter(s => (s.status || 'pending') === activeTab);
-
-  const tabs: { key: typeof activeTab; label: string; count: number; color: string }[] = [
-    { key: 'all', label: 'All Services', count: counts.all, color: 'text-blue-600 dark:text-blue-400' },
-    { key: 'pending', label: 'Pending', count: counts.pending, color: 'text-amber-600 dark:text-amber-400' },
-    { key: 'approved', label: 'Approved', count: counts.approved, color: 'text-emerald-600 dark:text-emerald-400' },
-    { key: 'rejected', label: 'Rejected', count: counts.rejected, color: 'text-red-600 dark:text-red-400' },
-  ];
+  const displayedServices = activeTab === "all" ? myServices : myServices.filter(s => (s.status || "pending") === activeTab);
 
   return (
-    <div className="p-4 space-y-6">
+    <div className="p-8 space-y-12 max-w-7xl mx-auto pb-40 font-sans text-white">
       {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-8">
         <div>
-          <h1 className="text-3xl font-bold dark:text-white flex items-center gap-3">
-            <Briefcase className="h-8 w-8 text-blue-600" />
-            My Services
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Add services and track their approval status
-          </p>
+          <h1 className="text-5xl font-black italic tracking-tighter text-white">Service Hub</h1>
+          <p className="text-slate-500 font-bold text-[10px] tracking-[0.3em] mt-3 uppercase opacity-60">Professional Resource Taxonomy</p>
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="dark:border-gray-700 dark:text-gray-300"
-            onClick={() => fetchServices(true)}
-            disabled={refreshing}
-          >
-            <RefreshCw className={`h-4 w-4 mr-1 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+        <div className="flex gap-4">
+          <Button variant="ghost" className="h-16 px-8 rounded-2xl bg-white/5 border border-white/5 text-[10px] font-black uppercase tracking-widest text-white hover:bg-white hover:text-black transition-all" onClick={() => fetchServices(true)} disabled={refreshing}>
+             <RefreshCw className={`size-4 mr-2 ${refreshing ? "animate-spin" : ""}`} /> Refresh
           </Button>
-          <Button className="bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-500/20" onClick={handleAddService}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Service
+          <Button className="h-16 px-10 rounded-2xl bg-indigo-600 hover:bg-white hover:text-black text-white font-black uppercase tracking-widest text-[10px] shadow-2xl shadow-indigo-600/20 transition-all duration-700" onClick={handleAddService}>
+            <Plus className="size-4 mr-2" /> New Registry
           </Button>
         </div>
-      </motion.div>
-
-      {/* Status Summary Cards */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="grid grid-cols-2 md:grid-cols-4 gap-4"
-      >
-        {[
-          { label: 'Total Services', count: counts.all, icon: <Briefcase className="h-5 w-5" />, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400' },
-          { label: 'Pending Review', count: counts.pending, icon: <Clock className="h-5 w-5" />, color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400' },
-          { label: 'Live & Approved', count: counts.approved, icon: <CheckCircle className="h-5 w-5" />, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400' },
-          { label: 'Rejected', count: counts.rejected, icon: <XCircle className="h-5 w-5" />, color: 'text-red-600 bg-red-50 dark:bg-red-900/20 dark:text-red-400' },
-        ].map((stat) => (
-          <Card key={stat.label} className="border dark:border-gray-800 dark:bg-gray-900/50">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className={`p-2 rounded-xl ${stat.color}`}>{stat.icon}</div>
-              <div>
-                <div className="text-2xl font-bold dark:text-white">{stat.count}</div>
-                <div className="text-xs text-gray-500 dark:text-gray-400">{stat.label}</div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </motion.div>
+      </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 dark:bg-gray-800/60 p-1 rounded-xl w-fit">
-        {tabs.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
-              activeTab === tab.key
-                ? 'bg-white dark:bg-gray-900 shadow-sm dark:text-white'
-                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-            }`}
-          >
-            {tab.label}
-            {tab.count > 0 && (
-              <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-700 ${activeTab === tab.key ? tab.color : ''}`}>
-                {tab.count}
-              </span>
-            )}
+      <div className="flex gap-2 bg-white/5 p-1.5 rounded-2xl w-fit border border-white/5">
+        {["all", "pending", "approved", "rejected"].map(tab => (
+          <button key={tab} onClick={() => setActiveTab(tab as any)} className={`px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all duration-500 ${activeTab === tab ? "bg-white/10 text-white shadow-xl" : "text-gray-500 hover:text-white"}`}>
+            {tab}
           </button>
         ))}
       </div>
 
-      {/* Service Grid */}
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-        </div>
-      ) : displayedServices.length === 0 ? (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-20">
-          <div className="text-6xl mb-4">
-            {activeTab === 'pending' ? '⏳' : activeTab === 'approved' ? '✅' : activeTab === 'rejected' ? '❌' : '🛠️'}
-          </div>
-          <p className="text-lg font-medium dark:text-white mb-1">
-            {activeTab === 'all' ? 'No services yet' : `No ${activeTab} services`}
-          </p>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {activeTab === 'all' ? 'Add your first service using the button above.' : `You have no ${activeTab} services at the moment.`}
-          </p>
-        </motion.div>
-      ) : (
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className="grid md:grid-cols-2 lg:grid-cols-3 gap-5"
-          >
-            {displayedServices.map((service, index) => {
-              const status = service.status || 'pending';
-              const cfg = STATUS_CONFIG[status];
-              return (
-                <motion.div
-                  key={service._id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.25, delay: index * 0.04 }}
-                >
-                  <Card className={`h-full flex flex-col border-2 ${cfg.cardBorder} dark:bg-gray-900/60 overflow-hidden group hover:shadow-xl transition-all duration-300`}>
-                    {/* Color top bar */}
-                    <div className={`h-1.5 bg-gradient-to-r ${cfg.headerGradient} w-full`} />
+      {/* List */}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-10">
+        {loading ? <div className="col-span-full py-40 text-center text-slate-500">Synchronizing...</div> : 
+         displayedServices.length === 0 ? <div className="col-span-full py-40 text-center text-slate-500 font-bold uppercase tracking-widest text-xs">No registries detected</div> :
+         displayedServices.map((s) => (
+          <Card key={s._id} className="bg-[#0d0e1b] border-white/5 rounded-[3.5rem] overflow-hidden border-2 group hover:scale-[1.02] transition-all duration-700">
+             <div className="aspect-video relative overflow-hidden">
+                <img src={`http://localhost:5000${s.image}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000 grayscale-[0.2] group-hover:grayscale-0" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0d0e1b] to-transparent opacity-80" />
+                <Badge className="absolute top-6 left-6 bg-white/10 border-white/10 backdrop-blur-2xl text-[9px] font-black uppercase tracking-widest px-4 py-2">Verified Expert</Badge>
+                <div className="absolute bottom-6 left-8">
+                   <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1">{s.category}</p>
+                   <h3 className="text-xl font-black italic text-white">{s.title}</h3>
+                </div>
+             </div>
+             <CardContent className="p-8 space-y-6">
+                <div className="flex justify-between items-center text-sm">
+                   <div className="flex items-center gap-2 text-slate-300 font-bold"><MapPin className="size-4 text-indigo-500" /> {s.village || s.district || s.state}</div>
+                   <div className="text-xl font-black italic text-white">₹{s.price}</div>
+                </div>
+                <div className="flex gap-4 pt-4 border-t border-white/5">
+                   <Button className="flex-1 h-14 rounded-2xl bg-white/5 hover:bg-white hover:text-black font-black uppercase tracking-widest text-[9px]" onClick={() => handleEditService(s)}>Modify</Button>
+                   <Button variant="ghost" className="size-14 rounded-2xl bg-red-500/5 text-red-500 hover:bg-red-500 hover:text-white" onClick={async () => { if(confirm("Vanish?")) { await API.delete(`/services/${s._id}`); fetchServices(true); }}}><Trash2 className="size-4" /></Button>
+                </div>
+             </CardContent>
+          </Card>
+        ))}
+      </div>
 
-                    <CardContent className="p-5 flex-1 flex flex-col">
-                      {/* Title + Actions */}
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <h3 className="font-bold text-lg dark:text-white leading-tight line-clamp-2">
-                          {service.title}
-                        </h3>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                          <button
-                            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white transition-colors"
-                            onClick={() => handleEditService(service)}
-                            title="Edit"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </button>
-                          <button
-                            className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 transition-colors"
-                            onClick={() => handleDeleteService(service._id)}
-                            title="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Status Badge */}
-                      <Badge className={`${cfg.badgeClass} flex items-center gap-1.5 w-fit mb-3 border text-xs font-semibold px-2.5 py-1`}>
-                        {cfg.icon}
-                        {cfg.label}
-                      </Badge>
-
-                      {/* Description */}
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2 flex-1">
-                        {service.description}
-                      </p>
-
-                      {/* Meta info */}
-                      <div className="space-y-2 text-sm border-t dark:border-gray-800 pt-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Category</span>
-                          <span className="font-semibold capitalize dark:text-gray-200 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded text-xs">
-                            {service.category || '—'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-gray-500 dark:text-gray-400">Location</span>
-                          <span className="font-medium dark:text-gray-200 flex items-center gap-1 text-xs">
-                            <MapPin className="h-3 w-3 text-blue-500" />
-                            {service.location}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-1 border-t dark:border-gray-800">
-                          <span className="text-gray-500 dark:text-gray-400">Price</span>
-                          <span className="text-xl font-bold text-blue-600 dark:text-blue-400 flex items-center">
-                            <DollarSign className="h-4 w-4" />{service.price}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Rejection help message */}
-                      {status === 'rejected' && (
-                        <div className="mt-3 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
-                          This service was rejected. Edit and resubmit for admin review.
-                        </div>
-                      )}
-                      {status === 'pending' && (
-                        <div className="mt-3 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-2">
-                          Awaiting admin approval. Visible only to you for now.
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        </AnimatePresence>
-      )}
-
-      {/* Add/Edit Dialog */}
+      {/* Modal */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto dark:bg-gray-950 dark:border-gray-800">
-          <DialogHeader>
-            <DialogTitle className="dark:text-white text-xl">
-              {editingService ? 'Edit Service' : 'Add New Service'}
-            </DialogTitle>
-          </DialogHeader>
+        <DialogContent className="max-w-[700px] bg-[#020617]/95 backdrop-blur-3xl border-white/10 border shadow-2xl rounded-[3rem] p-0 overflow-hidden outline-none [&>button]:hidden">
+          <div className="p-10 relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <button onClick={() => setIsDialogOpen(false)} className="absolute top-8 right-8 size-10 rounded-full bg-white/5 text-slate-500 hover:text-white flex items-center justify-center border border-white/10 hover:bg-red-500/20 transition-all z-50">
+               <X className="size-4" />
+            </button>
 
-          {!editingService && (
-            <div className="flex items-start gap-3 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 rounded-xl px-4 py-3 text-sm border border-amber-200 dark:border-amber-800">
-              <Clock className="h-4 w-4 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-semibold">Approval required</p>
-                <p className="text-xs mt-0.5 opacity-80">Your service will be visible to you immediately as <strong>Pending</strong>. It goes live after admin approval.</p>
-              </div>
-            </div>
-          )}
+            <div className="space-y-10">
+               {/* Identity Header */}
+               <div className="flex items-center gap-6 pb-8 border-b border-white/5">
+                  <div className="size-20 rounded-3xl bg-indigo-600/10 border border-indigo-600/30 flex items-center justify-center text-indigo-500">
+                     <Plus className="size-8" />
+                  </div>
+                  <div>
+                     <h2 className="text-3xl font-black tracking-tighter italic text-white leading-none">{editingService ? "Modify Registry" : "New Professional Launch"}</h2>
+                     <p className="text-slate-500 font-bold uppercase tracking-[0.3em] text-[9px] mt-2">Service Integration Engine</p>
+                  </div>
+               </div>
 
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="service-title">Service Title *</Label>
-              <Input
-                id="service-title"
-                placeholder="e.g., Professional Home Cleaning"
-                value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="dark:bg-gray-900 dark:border-gray-700"
-              />
-            </div>
+               {/* Discovery Hub (Geographic + Taxonomy) */}
+               <div className="grid md:grid-cols-2 gap-8">
+                  <div className="space-y-4">
+                     <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400 flex items-center gap-2 italic"><Layers className="size-3" /> Taxonomy Pillar</p>
+                     <div className="space-y-4">
+                        <Select value={formData.category} onValueChange={handleCategoryChange}>
+                           <SelectTrigger className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold italic px-5"><SelectValue placeholder="Pillar" /></SelectTrigger>
+                           <SelectContent className="bg-[#020617] border-white/10">
+                              {categories.map(c => <SelectItem key={c._id} value={c.name} className="py-2.5 text-xs font-bold text-white">{c.name}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
+                        <Select value={formData.subCategory} onValueChange={(v) => setFormData({...formData, subCategory: v})}>
+                           <SelectTrigger className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold italic px-5"><SelectValue placeholder="Specialty" /></SelectTrigger>
+                           <SelectContent className="bg-[#020617] border-white/10">
+                              {subServices.map(s => <SelectItem key={s._id} value={s.name} className="py-2.5 text-xs font-bold text-white">{s.name}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
+                     </div>
+                  </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>Category *</Label>
-                <Select value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
-                  <SelectTrigger className="dark:bg-gray-900 dark:border-gray-700">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.length === 0 ? (
-                      <SelectItem value="none" disabled>No categories available</SelectItem>
-                    ) : categories.map((cat) => (
-                      <SelectItem key={cat._id} value={cat.name}>{cat.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  <div className="space-y-4">
+                     <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400 flex items-center gap-2 italic"><MapPin className="size-3" /> Geo-Discovery</p>
+                     <div className="grid grid-cols-2 gap-3">
+                        <Select value={formData.country} onValueChange={handleCountryChange}>
+                           <SelectTrigger className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold text-xs px-4"><SelectValue placeholder="Country" /></SelectTrigger>
+                           <SelectContent className="bg-[#020617] border-white/10">
+                              {geoData.countries.map((c: any) => <SelectItem key={c._id} value={c.name} className="text-xs font-bold">{c.name}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
+                        <Select value={formData.state} onValueChange={handleStateChange} disabled={!formData.country}>
+                           <SelectTrigger className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold text-xs px-4"><SelectValue placeholder="State" /></SelectTrigger>
+                           <SelectContent className="bg-[#020617] border-white/10">
+                              {geoData.states.map((s: any) => <SelectItem key={s._id} value={s.name} className="text-xs font-bold">{s.name}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
+                        <Select value={formData.district} onValueChange={handleDistrictChange} disabled={!formData.state}>
+                           <SelectTrigger className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold text-xs px-4"><SelectValue placeholder="District" /></SelectTrigger>
+                           <SelectContent className="bg-[#020617] border-white/10">
+                              {geoData.districts.map((d: any) => <SelectItem key={d._id} value={d.name} className="text-xs font-bold">{d.name}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
+                        <Select value={formData.village} onValueChange={(v) => setFormData({...formData, village: v})} disabled={!formData.district}>
+                           <SelectTrigger className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold text-xs px-4"><SelectValue placeholder="Village" /></SelectTrigger>
+                           <SelectContent className="bg-[#020617] border-white/10">
+                              {geoData.villages.map((v: any) => <SelectItem key={v._id} value={v.name} className="text-xs font-bold">{v.name}</SelectItem>)}
+                           </SelectContent>
+                        </Select>
+                     </div>
+                  </div>
+               </div>
 
-              <div className="space-y-1.5">
-                <Label>Location *</Label>
-                <Select value={formData.location} onValueChange={(v) => setFormData({ ...formData, location: v })}>
-                  <SelectTrigger className="dark:bg-gray-900 dark:border-gray-700">
-                    <SelectValue placeholder="Select location" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {locations.length === 0 ? (
-                      <SelectItem value="none" disabled>No locations available</SelectItem>
-                    ) : locations.map((loc) => (
-                      <SelectItem key={loc._id} value={loc.city_name}>{loc.city_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+               {/* Visual Artifact */}
+               <div className="space-y-4">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Display Registry Media</Label>
+                  <label className="w-full h-48 rounded-[2rem] bg-white/5 border-2 border-dashed border-white/10 flex flex-col items-center justify-center cursor-pointer hover:border-indigo-600/50 transition-all group relative overflow-hidden">
+                     <input type="file" className="hidden" accept="image/*" onChange={handleUpload} />
+                     {uploading ? <Loader2 className="animate-spin text-indigo-500" /> : 
+                      formData.image ? <img src={`http://localhost:5000${formData.image}`} className="w-full h-full object-cover" /> :
+                      <div className="text-center group-hover:scale-110 transition-transform duration-700">
+                         <UploadCloud className="size-8 text-white/10 group-hover:text-indigo-500 mb-2 mx-auto" />
+                         <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Seal visual Artifact</span>
+                      </div>
+                     }
+                  </label>
+               </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="price">Price (in $) *</Label>
-              <div className="relative">
-                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  id="price"
-                  type="number"
-                  placeholder="50"
-                  className="pl-9 dark:bg-gray-900 dark:border-gray-700"
-                  value={formData.price}
-                  onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                />
-              </div>
-            </div>
+               {/* Meta Data */}
+               <div className="grid md:grid-cols-2 gap-8">
+                  <div className="space-y-4">
+                     <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Public Title</Label>
+                     <Input placeholder="Master Registry Name" value={formData.title} onChange={(e) => setFormData({...formData, title: e.target.value})} className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-bold italic px-6 focus:border-indigo-600/50" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                     <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Rate (₹)</Label>
+                        <Input type="number" value={formData.price} onChange={(e) => setFormData({...formData, price: e.target.value})} className="h-14 rounded-xl bg-indigo-600 border-none text-white font-black text-xl italic text-center" />
+                     </div>
+                     <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Exp (Yrs)</Label>
+                        <Input type="number" value={formData.experience} onChange={(e) => setFormData({...formData, experience: e.target.value})} className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-black text-xl italic text-center" />
+                     </div>
+                  </div>
+               </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="description">Description *</Label>
-              <Textarea
-                id="description"
-                placeholder="Describe your service in detail..."
-                rows={4}
-                className="dark:bg-gray-900 dark:border-gray-700 resize-none"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              />
-            </div>
-
-            {/* Service Location Details */}
-            <div className="pt-4 border-t dark:border-gray-800 space-y-4">
-              <h3 className="text-sm font-black uppercase text-blue-600 tracking-wider">Service Location Details</h3>
-              
-              <div className="space-y-1.5">
-                <Label htmlFor="covered-areas">Covered Areas (comma-separated) *</Label>
-                <Input
-                  id="covered-areas"
-                  placeholder="e.g., Downtown, Uptown, Silicon Valley"
-                  value={formData.covered_areas}
-                  onChange={(e) => setFormData({ ...formData, covered_areas: e.target.value })}
-                  className="dark:bg-gray-900 dark:border-gray-700"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="landmark">Landmark *</Label>
-                  <Input
-                    id="landmark"
-                    placeholder="e.g., Central Park"
-                    value={formData.landmark}
-                    onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
-                    className="dark:bg-gray-900 dark:border-gray-700"
-                  />
+                <div className="grid md:grid-cols-2 gap-8">
+                   <div className="space-y-4">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Duration (Min)</Label>
+                      <Input type="number" value={formData.duration} onChange={(e) => setFormData({...formData, duration: e.target.value})} className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-black text-xl italic text-center" />
+                   </div>
+                   <div className="space-y-4">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Buffer (Min)</Label>
+                      <Input type="number" value={formData.bufferTime} onChange={(e) => setFormData({...formData, bufferTime: e.target.value})} className="h-14 rounded-xl bg-white/5 border-white/5 text-white font-black text-xl italic text-center" />
+                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="distance">Distance from Landmark (km) *</Label>
-                  <Input
-                    id="distance"
-                    type="number"
-                    placeholder="e.g., 2.5"
-                    value={formData.distance_from_landmark}
-                    onChange={(e) => setFormData({ ...formData, distance_from_landmark: e.target.value })}
-                    className="dark:bg-gray-900 dark:border-gray-700"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="time">Estimated Arrival Time *</Label>
-                  <Input
-                    id="time"
-                    placeholder="e.g., 20 mins"
-                    value={formData.estimated_time}
-                    onChange={(e) => setFormData({ ...formData, estimated_time: e.target.value })}
-                    className="dark:bg-gray-900 dark:border-gray-700"
-                  />
+                <div className="space-y-4">
+                   <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Expert Summary</Label>
+                   <Textarea placeholder="Professional scope details..." value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} className="rounded-2xl bg-white/5 border-white/5 text-white p-6 min-h-[100px] text-sm" />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="map-link">Google Maps Link</Label>
-                  <Input
-                    id="map-link"
-                    type="url"
-                    placeholder="https://goo.gl/maps/..."
-                    value={formData.map_link}
-                    onChange={(e) => setFormData({ ...formData, map_link: e.target.value })}
-                    className="dark:bg-gray-900 dark:border-gray-700"
-                  />
-                </div>
-              </div>
+               <Button className="w-full h-20 rounded-[1.5rem] bg-white text-black hover:bg-indigo-600 hover:text-white font-black uppercase tracking-widest transition-all duration-700 shadow-xl" onClick={handleSubmit}>
+                  Synchronize Universal Listing
+               </Button>
             </div>
           </div>
-
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} className="dark:border-gray-700 dark:text-gray-300">
-              Cancel
-            </Button>
-            <Button className="bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/20" onClick={handleSubmit}>
-              {editingService ? 'Update & Resubmit' : 'Submit for Approval'}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

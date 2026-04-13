@@ -1,12 +1,12 @@
-import { Outlet, Link, useLocation, useNavigate } from 'react-router';
-import { motion, AnimatePresence } from 'motion/react';
-import { LayoutDashboard, Calendar, Package, Settings, HelpCircle, LogOut, Menu, ChevronRight, Clock, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
-import { ThemeToggle } from '../ui/ThemeToggle';
-import { NotificationDropdown } from '../ui/NotificationDropdown';
-import { InstallButton } from '../ui/InstallButton';
-import { LanguageSwitcher } from '../ui/LanguageSwitcher';
-import { useTranslation } from 'react-i18next';
+import { Outlet, Link, useLocation, useNavigate } from "react-router";
+import { motion, AnimatePresence } from "motion/react";
+import { LayoutDashboard, Calendar, Package, Settings, HelpCircle, LogOut, Menu, ChevronRight, Clock, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { ThemeToggle } from "../ui/ThemeToggle";
+import { NotificationDropdown } from "../ui/NotificationDropdown";
+import { InstallButton } from "../ui/InstallButton";
+import { LanguageSwitcher } from "../ui/LanguageSwitcher";
+import { useTranslation } from "react-i18next";
 
 export function ProviderLayout() {
   const { t } = useTranslation();
@@ -15,21 +15,22 @@ export function ProviderLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Removed Availability from navItems
   const navItems = [
-    { path: '/provider', label: t('dashboard'), icon: LayoutDashboard, exact: true },
-    { path: '/provider/bookings', label: t('active_bookings'), icon: Calendar },
-    { path: '/provider/schedule', label: t('schedule'), icon: Clock },
-    { path: '/provider/services', label: t('my_services') || 'My Services', icon: Package },
-    { path: '/provider/verification', label: t('get_verified'), icon: ShieldCheck },
-    { path: '/provider/help', label: t('help'), icon: HelpCircle },
-    { path: '/provider/profile', label: t('profile_settings') || 'Profile Settings', icon: Settings },
+    { path: "/provider", label: t("dashboard"), icon: LayoutDashboard, exact: true },
+    { path: "/provider/bookings", label: t("active_bookings"), icon: Calendar },
+    { path: "/provider/schedule", label: t("schedule"), icon: Clock },
+    { path: "/provider/availability", label: "Availability", icon: Calendar },
+    { path: "/provider/services", label: t("my_services") || "My Services", icon: Package },
+    { path: "/provider/help", label: t("help"), icon: HelpCircle },
+    { path: "/provider/profile", label: t("profile_settings") || "Profile Settings", icon: Settings },
   ];
 
-  const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+  const userInfo = JSON.parse(localStorage.getItem("userInfo") || "{}");
 
   const handleLogout = () => {
-    localStorage.removeItem('userInfo');
-    navigate('/login');
+    localStorage.removeItem("userInfo");
+    navigate("/login");
   };
 
   const isActive = (item: any) =>
@@ -47,7 +48,6 @@ export function ProviderLayout() {
         )}
       </AnimatePresence>
 
-      {/* Desktop Sidebar */}
       <motion.aside
         animate={{ width: collapsed ? 72 : 256 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
@@ -60,7 +60,6 @@ export function ProviderLayout() {
         />
       </motion.aside>
 
-      {/* Mobile Sidebar */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.aside
@@ -113,7 +112,7 @@ function SidebarInner({ navItems, collapsed, setCollapsed, isActive, handleLogou
           )}
         </AnimatePresence>
         <button onClick={() => setCollapsed(!collapsed)} className="p-2 rounded-xl hover:bg-secondary transition-colors hidden lg:flex">
-          <ChevronRight className={`size-4 transition-transform duration-300 ${collapsed ? 'rotate-0' : 'rotate-180'}`} />
+          <ChevronRight className={`size-4 transition-transform duration-300 ${collapsed ? "rotate-0" : "rotate-180"}`} />
         </button>
       </div>
 
@@ -121,10 +120,10 @@ function SidebarInner({ navItems, collapsed, setCollapsed, isActive, handleLogou
         <div className="px-4 py-4 border-b">
           <div className="flex items-center gap-3">
             <div className="size-10 rounded-full bg-emerald-500/10 text-emerald-600 font-black flex items-center justify-center text-sm shrink-0">
-              {userInfo?.name?.charAt(0)?.toUpperCase() || 'P'}
+              {userInfo?.name?.charAt(0)?.toUpperCase() || "P"}
             </div>
             <div className="min-w-0">
-              <p className="font-bold text-sm truncate">{userInfo?.name || 'Provider'}</p>
+              <p className="font-bold text-sm truncate">{userInfo?.name || "Provider"}</p>
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Service Expert</span>
             </div>
           </div>
@@ -139,7 +138,7 @@ function SidebarInner({ navItems, collapsed, setCollapsed, isActive, handleLogou
             <Link key={item.path} to={item.path} onClick={onNavClick}>
               <motion.div whileHover={{ x: 2 }}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
-                  active ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20' : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
+                  active ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" : "hover:bg-secondary text-muted-foreground hover:text-foreground"
                 }`}>
                 <Icon className="size-5 shrink-0" />
                 <AnimatePresence mode="wait">
@@ -159,7 +158,7 @@ function SidebarInner({ navItems, collapsed, setCollapsed, isActive, handleLogou
         <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all">
           <LogOut className="size-5 shrink-0" />
           <AnimatePresence mode="wait">
-            {!collapsed && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm font-bold">{t('logout')}</motion.span>}
+            {!collapsed && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm font-bold">{t("logout")}</motion.span>}
           </AnimatePresence>
         </button>
       </div>

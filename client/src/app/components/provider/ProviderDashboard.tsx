@@ -70,7 +70,7 @@ export function ProviderDashboard() {
 
   const stats = [
     {
-      title: 'Total Bookings',
+      title: 'Total Appointments',
       value: bookings.length,
       icon: Calendar,
       color: 'text-blue-600 bg-blue-500/10',
@@ -192,11 +192,16 @@ export function ProviderDashboard() {
       {/* Main Content Area */}
       <div className="grid lg:grid-cols-3 gap-8">
         <section className="lg:col-span-2 space-y-6">
-          <div className="flex items-center justify-between px-2">
-            <h2 className="text-2xl font-heading font-bold">Recent Activity</h2>
-            <Button variant="ghost" size="sm" className="text-primary font-bold" onClick={() => navigate('/provider/analytics')}>
-              View Analytics <ChevronRight className="size-4 ml-1" />
-            </Button>
+          <div className="flex items-center justify-between mb-8 px-2">
+             <h2 className="text-2xl font-heading font-black tracking-tight">{t('appointment_queue') || 'Appointment Queue'}</h2>
+             <div className="flex gap-2">
+                <Button variant="outline" size="sm" className="rounded-xl font-bold h-9">
+                   Today
+                </Button>
+                <Button variant="ghost" size="sm" className="rounded-xl font-bold h-9 text-primary" onClick={() => navigate('/provider/bookings')}>
+                   Manage All <ChevronRight className="size-4 ml-1" />
+                </Button>
+             </div>
           </div>
 
           <AnimatePresence mode="wait">
@@ -207,9 +212,9 @@ export function ProviderDashboard() {
             ) : recentBookings.length === 0 ? (
               <Card className="border-dashed bg-transparent rounded-[2.5rem]">
                 <CardContent className="p-16 text-center">
-                  <div className="size-20 rounded-full bg-secondary flex items-center justify-center mx-auto mb-6 text-3xl">📭</div>
-                  <h3 className="text-xl font-bold mb-2">No data yet</h3>
-                  <p className="text-muted-foreground max-w-xs mx-auto">Your business activity and customer feedbacks will appear here once you start receiving orders.</p>
+                  <div className="size-16 rounded-full bg-secondary flex items-center justify-center mx-auto mb-4 text-2xl">📋</div>
+                  <p className="font-bold mb-1">Queue Empty</p>
+                  <p className="text-sm text-muted-foreground font-medium">No appointments scheduled for today yet.</p>
                 </CardContent>
               </Card>
             ) : (
@@ -230,9 +235,9 @@ export function ProviderDashboard() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-3 mb-2">
-                                <h4 className="font-black text-xl truncate text-white group-hover:text-primary transition-colors tracking-tight">
-                                  {booking.service?.title}
-                                </h4>
+                                <h3 className="font-bold text-base truncate group-hover:text-primary transition-colors">
+                                  {booking.service?.title || 'Appointment'}
+                                </h3>
                                 <Badge variant={statusConfig[booking.status] || 'default'} className="rounded-xl h-6 px-3 flex items-center gap-2 font-black text-[10px] uppercase tracking-widest border-none">
                                   {booking.status}
                                 </Badge>

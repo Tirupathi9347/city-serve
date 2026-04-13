@@ -1,38 +1,38 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import React, { Suspense, lazy } from 'react';
 import { CustomerLayout } from "./components/layouts/CustomerLayout";
 import { ProviderLayout } from "./components/layouts/ProviderLayout";
 import { AdminLayout } from "./components/layouts/AdminLayout";
 import { PageWrapper } from "./components/layouts/PageWrapper";
 
-// Lazy Loaded Components
-const LandingPage = lazy(() => import("./components/LandingPage").then(module => ({ default: module.LandingPage })));
-const Login = lazy(() => import("./components/auth/Login").then(module => ({ default: module.Login })));
-const Signup = lazy(() => import("./components/auth/Signup").then(module => ({ default: module.Signup })));
-const CustomerDashboard = lazy(() => import("./components/customer/CustomerDashboard").then(module => ({ default: module.CustomerDashboard })));
-const ServiceListing = lazy(() => import("./components/customer/ServiceListing").then(module => ({ default: module.ServiceListing })));
-const BookingPage = lazy(() => import("./components/customer/BookingPage").then(module => ({ default: module.BookingPage })));
-const BookingStatus = lazy(() => import("./components/customer/BookingStatus").then(module => ({ default: module.BookingStatus })));
-const Favorites = lazy(() => import("./components/customer/Favorites").then(module => ({ default: module.Favorites })));
-const ProfileSettings = lazy(() => import("./components/customer/ProfileSettings").then(module => ({ default: module.ProfileSettings })));
-const HelpCenter = lazy(() => import("./components/customer/HelpCenter").then(module => ({ default: module.HelpCenter })));
-const ProviderDashboard = lazy(() => import("./components/provider/ProviderDashboard").then(module => ({ default: module.ProviderDashboard })));
-const BookingManagement = lazy(() => import("./components/provider/BookingManagement").then(module => ({ default: module.BookingManagement })));
-const ScheduleView = lazy(() => import("./components/provider/ScheduleView").then(module => ({ default: module.ScheduleView })));
-const ServiceManagement = lazy(() => import("./components/provider/ServiceManagement").then(module => ({ default: module.ServiceManagement })));
-const ProviderAnalytics = lazy(() => import("./components/provider/ProviderAnalytics").then(module => ({ default: module.ProviderAnalytics })));
-const AdminDashboard = lazy(() => import("./components/admin/AdminDashboard").then(module => ({ default: module.AdminDashboard })));
-const ProviderApproval = lazy(() => import("./components/admin/ProviderApproval").then(module => ({ default: module.ProviderApproval })));
-const LocationManagement = lazy(() => import("./components/admin/LocationManagement").then(module => ({ default: module.LocationManagement })));
-const CategoryManagement = lazy(() => import("./components/admin/CategoryManagement").then(module => ({ default: module.CategoryManagement })));
-const BookingMonitoring = lazy(() => import("./components/admin/BookingMonitoring").then(module => ({ default: module.BookingMonitoring })));
-const AdminProfile = lazy(() => import("./components/admin/AdminProfile").then(module => ({ default: module.AdminProfile })));
-const AdminSettings = lazy(() => import("./components/admin/AdminSettings").then(module => ({ default: module.AdminSettings })));
-const ServiceApproval = lazy(() => import("./components/admin/ServiceApproval").then(module => ({ default: module.ServiceApproval })));
-const HelpManagement = lazy(() => import("./components/admin/HelpManagement").then(module => ({ default: module.HelpManagement })));
-const VerificationSettings = lazy(() => import("./components/admin/VerificationSettings").then(module => ({ default: module.VerificationSettings })));
-const IdentityReview = lazy(() => import("./components/admin/IdentityReview").then(module => ({ default: module.IdentityReview })));
-const VerificationCenter = lazy(() => import("./components/provider/VerificationCenter").then(module => ({ default: module.VerificationCenter })));
+// Standard components (not lazy) for stability
+import { LandingPage } from "./components/LandingPage";
+import { Login } from "./components/auth/Login";
+import { Signup } from "./components/auth/Signup";
+import { CustomerDashboard } from "./components/customer/CustomerDashboard";
+import { ServiceListing } from "./components/customer/ServiceListing";
+import { BookingPage } from "./components/customer/BookingPage";
+import { BookingStatus } from "./components/customer/BookingStatus";
+import { Favorites } from "./components/customer/Favorites";
+import { ProfileSettings } from "./components/customer/ProfileSettings";
+import { HelpCenter } from "./components/customer/HelpCenter";
+import { ProviderDashboard } from "./components/provider/ProviderDashboard";
+import { BookingManagement } from "./components/provider/BookingManagement";
+import { ScheduleView } from "./components/provider/ScheduleView";
+import { ServiceManagement } from "./components/provider/ServiceManagement";
+import { ProviderAnalytics } from "./components/provider/ProviderAnalytics";
+import { AdminDashboard } from "./components/admin/AdminDashboard";
+import { ProviderApproval } from "./components/admin/ProviderApproval";
+import { LocationManagement } from "./components/admin/LocationManagement";
+import { CategoryManagement } from "./components/admin/CategoryManagement";
+import { BookingMonitoring } from "./components/admin/BookingMonitoring";
+import { AdminProfile } from "./components/admin/AdminProfile";
+import { AdminSettings } from "./components/admin/AdminSettings";
+import { ServiceApproval } from "./components/admin/ServiceApproval";
+import { HelpManagement } from "./components/admin/HelpManagement";
+import { AvailabilitySetup } from "./components/provider/AvailabilitySetup";
+
+// Lazy Loaded only for minor pages
 const NotFound = lazy(() => import("./components/NotFound").then(module => ({ default: module.NotFound })));
 const Offline = lazy(() => import("./components/Offline").then(module => ({ default: module.Offline })));
 
@@ -45,19 +45,19 @@ const Loading = () => (
 export const router = createBrowserRouter([
   {
     path: "/",
-    element: <Suspense fallback={<Loading />}><PageWrapper><LandingPage /></PageWrapper></Suspense>,
+    element: <PageWrapper><LandingPage /></PageWrapper>,
   },
   {
     path: "/help",
-    element: <Suspense fallback={<Loading />}><PageWrapper><HelpCenter /></PageWrapper></Suspense>,
+    element: <PageWrapper><HelpCenter /></PageWrapper>,
   },
   {
     path: "/login",
-    element: <Suspense fallback={<Loading />}><PageWrapper><Login /></PageWrapper></Suspense>,
+    element: <PageWrapper><Login /></PageWrapper>,
   },
   {
     path: "/signup",
-    element: <Suspense fallback={<Loading />}><PageWrapper><Signup /></PageWrapper></Suspense>,
+    element: <PageWrapper><Signup /></PageWrapper>,
   },
   {
     path: "/offline",
@@ -67,45 +67,43 @@ export const router = createBrowserRouter([
     path: "/customer",
     element: <CustomerLayout />,
     children: [
-      { index: true, element: <Suspense fallback={<Loading />}><PageWrapper><CustomerDashboard /></PageWrapper></Suspense> },
-      { path: "services", element: <Suspense fallback={<Loading />}><PageWrapper><ServiceListing /></PageWrapper></Suspense> },
-      { path: "services/:category", element: <Suspense fallback={<Loading />}><PageWrapper><ServiceListing /></PageWrapper></Suspense> },
-      { path: "book/:serviceId", element: <Suspense fallback={<Loading />}><PageWrapper><BookingPage /></PageWrapper></Suspense> },
-      { path: "bookings", element: <Suspense fallback={<Loading />}><PageWrapper><BookingStatus /></PageWrapper></Suspense> },
-      { path: "favorites", element: <Suspense fallback={<Loading />}><PageWrapper><Favorites /></PageWrapper></Suspense> },
-      { path: "settings", element: <Suspense fallback={<Loading />}><PageWrapper><ProfileSettings /></PageWrapper></Suspense> },
-      { path: "help", element: <Suspense fallback={<Loading />}><PageWrapper><HelpCenter /></PageWrapper></Suspense> },
+      { index: true, element: <PageWrapper><CustomerDashboard /></PageWrapper> },
+      { path: "services", element: <PageWrapper><ServiceListing /></PageWrapper> },
+      { path: "services/:category", element: <PageWrapper><ServiceListing /></PageWrapper> },
+      { path: "book/:serviceId", element: <PageWrapper><BookingPage /></PageWrapper> },
+      { path: "bookings", element: <PageWrapper><BookingStatus /></PageWrapper> },
+      { path: "favorites", element: <PageWrapper><Favorites /></PageWrapper> },
+      { path: "settings", element: <PageWrapper><ProfileSettings /></PageWrapper> },
+      { path: "help", element: <PageWrapper><HelpCenter /></PageWrapper> },
     ],
   },
   {
     path: "/provider",
     element: <ProviderLayout />,
     children: [
-      { index: true, element: <Suspense fallback={<Loading />}><PageWrapper><ProviderDashboard /></PageWrapper></Suspense> },
-      { path: "bookings", element: <Suspense fallback={<Loading />}><PageWrapper><BookingManagement /></PageWrapper></Suspense> },
-      { path: "schedule", element: <Suspense fallback={<Loading />}><PageWrapper><ScheduleView /></PageWrapper></Suspense> },
-      { path: "services", element: <Suspense fallback={<Loading />}><PageWrapper><ServiceManagement /></PageWrapper></Suspense> },
-      { path: "analytics", element: <Suspense fallback={<Loading />}><PageWrapper><ProviderAnalytics /></PageWrapper></Suspense> },
-      { path: "profile", element: <Suspense fallback={<Loading />}><PageWrapper><ProfileSettings /></PageWrapper></Suspense> },
-      { path: "verification", element: <Suspense fallback={<Loading />}><PageWrapper><VerificationCenter /></PageWrapper></Suspense> },
-      { path: "help", element: <Suspense fallback={<Loading />}><PageWrapper><HelpCenter /></PageWrapper></Suspense> },
+      { index: true, element: <PageWrapper><ProviderDashboard /></PageWrapper> },
+      { path: "bookings", element: <PageWrapper><BookingManagement /></PageWrapper> },
+      { path: "schedule", element: <PageWrapper><ScheduleView /></PageWrapper> },
+      { path: "services", element: <PageWrapper><ServiceManagement /></PageWrapper> },
+      { path: "analytics", element: <PageWrapper><ProviderAnalytics /></PageWrapper> },
+      { path: "profile", element: <PageWrapper><ProfileSettings /></PageWrapper> },
+      { path: "availability", element: <PageWrapper><AvailabilitySetup /></PageWrapper> },
+      { path: "help", element: <PageWrapper><HelpCenter /></PageWrapper> },
     ],
   },
   {
     path: "/admin",
     element: <AdminLayout />,
     children: [
-      { index: true, element: <Suspense fallback={<Loading />}><PageWrapper><AdminDashboard /></PageWrapper></Suspense> },
-      { path: "providers", element: <Suspense fallback={<Loading />}><PageWrapper><ProviderApproval /></PageWrapper></Suspense> },
-      { path: "locations", element: <Suspense fallback={<Loading />}><PageWrapper><LocationManagement /></PageWrapper></Suspense> },
-      { path: "categories", element: <Suspense fallback={<Loading />}><PageWrapper><CategoryManagement /></PageWrapper></Suspense> },
-      { path: "bookings", element: <Suspense fallback={<Loading />}><PageWrapper><BookingMonitoring /></PageWrapper></Suspense> },
-      { path: "services", element: <Suspense fallback={<Loading />}><PageWrapper><ServiceApproval /></PageWrapper></Suspense> },
-      { path: "verification-setup", element: <Suspense fallback={<Loading />}><PageWrapper><VerificationSettings /></PageWrapper></Suspense> },
-      { path: "identity-review", element: <Suspense fallback={<Loading />}><PageWrapper><IdentityReview /></PageWrapper></Suspense> },
-      { path: "profile", element: <Suspense fallback={<Loading />}><PageWrapper><AdminProfile /></PageWrapper></Suspense> },
-      { path: "settings", element: <Suspense fallback={<Loading />}><PageWrapper><AdminSettings /></PageWrapper></Suspense> },
-      { path: "help", element: <Suspense fallback={<Loading />}><PageWrapper><HelpManagement /></PageWrapper></Suspense> },
+      { index: true, element: <PageWrapper><AdminDashboard /></PageWrapper> },
+      { path: "providers", element: <PageWrapper><ProviderApproval /></PageWrapper> },
+      { path: "locations", element: <PageWrapper><LocationManagement /></PageWrapper> },
+      { path: "categories", element: <PageWrapper><CategoryManagement /></PageWrapper> },
+      { path: "bookings", element: <PageWrapper><BookingMonitoring /></PageWrapper> },
+      { path: "services", element: <PageWrapper><ServiceApproval /></PageWrapper> },
+      { path: "profile", element: <PageWrapper><AdminProfile /></PageWrapper> },
+      { path: "settings", element: <PageWrapper><AdminSettings /></PageWrapper> },
+      { path: "help", element: <PageWrapper><HelpManagement /></PageWrapper> },
     ],
   },
   {

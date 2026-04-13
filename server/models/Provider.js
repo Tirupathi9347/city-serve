@@ -2,26 +2,19 @@ const mongoose = require('mongoose');
 
 const providerSchema = mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    location: { type: String },
-    category: { type: String },
-    status: { type: String, enum: ['approved', 'pending', 'rejected'], default: 'pending' },
-    bio: { type: String },
-    experience: { type: Number },
+    businessName: { type: String, required: true },
+    description: { type: String },
+    profileAvatar: { type: String },
+    isVerified: { type: Boolean, default: false },
+    completedBookingsCount: { type: Number, default: 0 },
     averageRating: { type: Number, default: 0 },
     totalReviews: { type: Number, default: 0 },
-    completedBookingsCount: { type: Number, default: 0 },
-    isVerified: { type: Boolean, default: false },
-    identityStatus: { 
-        type: String, 
-        enum: ['unverified', 'pending', 'verified', 'rejected'], 
-        default: 'unverified' 
-    },
-    verificationDocs: [{
-        requirement: { type: mongoose.Schema.Types.ObjectId, ref: 'VerificationRequirement' },
-        url: { type: String },
-        status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
-        submittedAt: { type: Date, default: Date.now }
-    }]
+    // Simplified working hours
+    defaultWorkingHours: {
+        startHour: { type: Number, default: 9 }, // 24hr
+        endHour: { type: Number, default: 18 },  // 24hr
+        workingDays: { type: [Number], default: [1, 2, 3, 4, 5, 6] } // Mon-Sat
+    }
 }, { timestamps: true });
 
 const Provider = mongoose.model('Provider', providerSchema);

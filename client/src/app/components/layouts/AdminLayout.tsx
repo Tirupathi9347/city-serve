@@ -25,8 +25,6 @@ export function AdminLayout() {
     { path: '/admin/locations', label: t('locations') || 'Locations', icon: MapPin },
     { path: '/admin/categories', label: t('categories') || 'Categories', icon: FolderKanban },
     { path: '/admin/bookings', label: t('bookings'), icon: Calendar },
-    { path: '/admin/verification-setup', label: t('trust_setup'), icon: Settings2 },
-    { path: '/admin/identity-review', label: t('identity_review'), icon: ShieldCheck },
     { path: '/admin/help', label: t('help'), icon: HelpCircle },
     { path: '/admin/profile', label: t('profile'), icon: UserCircle },
     { path: '/admin/settings', label: t('settings') || 'Settings', icon: Settings },
